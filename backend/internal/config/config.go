@@ -15,6 +15,7 @@ type Config struct {
 	DatabaseURL      string
 	JWTAccessSecret  string
 	JWTRefreshSecret string
+	CORSOrigins      []string
 }
 
 // LoadEnv loads environment variables from .env (if present) and builds Config.
@@ -34,9 +35,21 @@ func LoadEnv() (*Config, error) {
 		DatabaseURL:      dbURL,
 		JWTAccessSecret:  ExtractEnv("JWT_ACCESS_SECRET", "dev-access-secret"),
 		JWTRefreshSecret: ExtractEnv("JWT_REFRESH_SECRET", "dev-refresh-secret"),
+		CORSOrigins:      splitCSV(ExtractEnv("CORS_ORIGINS", "http://localhost:3000")),
 	}
 
 	return cfg, nil
+}
+
+func splitCSV(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if trimmed := strings.TrimSpace(p); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
 
 // ExtractEnv reads an environment variable and returns fallback if empty or whitespace.

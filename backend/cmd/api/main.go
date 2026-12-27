@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/luponetn/jumpr/internal/config"
 	"github.com/luponetn/jumpr/internal/db"
 	"github.com/luponetn/jumpr/internal/db/sqlc"
 	"github.com/luponetn/jumpr/internal/logger"
+	"github.com/luponetn/jumpr/internal/server"
 )
 
 func main() {
@@ -21,7 +24,9 @@ func main() {
 
 	log := logger.Init(cfg.AppEnv)
 
-	ctx := context.Background()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	pool, err := db.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Error("failed to connect to database", "err", err)
@@ -30,8 +35,11 @@ func main() {
 	defer pool.Close()
 
 	queries := sqlc.New(pool)
-	_ = queries
-
 	log.Info("connected to database")
-	log.Info("starting jumpr api", "env", cfg.AppEnv, "port", cfg.Port)
+
+	srv := server.New(cfg, queries, log)
+	if err := srv.Start(ctx); err != nil {
+		log.Error("server error", "err", err)
+		os.Exit(1)
+	}
 }
