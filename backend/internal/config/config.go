@@ -1,0 +1,51 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/joho/godotenv"
+	"github.com/luponetn/jumpr/internal/logger"
+)
+
+type Config struct {
+	AppEnv           string
+	Port             string
+	DatabaseURL      string
+	JWTAccessSecret  string
+	JWTRefreshSecret string
+}
+
+// LoadEnv loads environment variables from .env (if present) and builds Config.
+func LoadEnv() (*Config, error) {
+	if err := godotenv.Load(); err != nil {
+		logger.Warn("no .env file loaded, using system environment", "err", err)
+	}
+
+	dbURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	if dbURL == "" {
+		return nil, fmt.Errorf("DATABASE_URL is required")
+	}
+
+	cfg := &Config{
+		AppEnv:           ExtractEnv("APP_ENV", "development"),
+		Port:             ExtractEnv("PORT", "8080"),
+		DatabaseURL:      dbURL,
+		JWTAccessSecret:  ExtractEnv("JWT_ACCESS_SECRET", "dev-access-secret"),
+		JWTRefreshSecret: ExtractEnv("JWT_REFRESH_SECRET", "dev-refresh-secret"),
+	}
+
+	return cfg, nil
+}
+
+// ExtractEnv reads an environment variable and returns fallback if empty or whitespace.
+func ExtractEnv(key, fallback string) string {
+	val := strings.TrimSpace(os.Getenv(key))
+	if val == "" {
+		logger.Warn("env var missing, using fallback", "key", key, "fallback", fallback)
+		return fallback
+	}
+
+	return val
+}
