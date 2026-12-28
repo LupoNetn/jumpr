@@ -17,6 +17,10 @@ func NewRouter(r *gin.RouterGroup, h *handler) *router {
 func (r *router) SetupRoutes() {
 	authGroup := r.rg.Group("/auth")
 	{
-		authGroup.POST("/login", r.h.loginHandler)
+		authGroup.GET("/github", r.h.loginHandler)
+		authGroup.GET("/github/callback", r.h.callbackHandler)
+		authGroup.POST("/refresh", r.h.refreshHandler)
+		authGroup.POST("/logout", r.h.logoutHandler)
+		authGroup.GET("/me", RequireAuth(r.h.service), r.h.meHandler)
 	}
 }
