@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/luponetn/jumpr/internal/auth"
 	"github.com/luponetn/jumpr/internal/config"
 	"github.com/luponetn/jumpr/internal/db/sqlc"
 )
 
-// Server holds the Gin router, database queries, configuration, and logger.
 type Server struct {
 	router  *gin.Engine
 	queries *sqlc.Queries
@@ -22,7 +22,6 @@ type Server struct {
 	logger  *slog.Logger
 }
 
-// New initializes a Server with Gin middleware, CORS, and routes configured.
 func New(cfg *config.Config, queries *sqlc.Queries, log *slog.Logger) *Server {
 	if strings.EqualFold(strings.TrimSpace(cfg.AppEnv), "production") {
 		gin.SetMode(gin.ReleaseMode)
@@ -44,12 +43,10 @@ func New(cfg *config.Config, queries *sqlc.Queries, log *slog.Logger) *Server {
 	return s
 }
 
-// Router returns the underlying Gin engine.
 func (s *Server) Router() *gin.Engine {
 	return s.router
 }
 
-// SetupRoutes wires application routes and module endpoints onto the Gin router.
 func (s *Server) SetupRoutes() {
 	s.router.NoRoute(func(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "route not found"})
@@ -60,10 +57,12 @@ func (s *Server) SetupRoutes() {
 	})
 
 	api := s.router.Group("/api/v1")
-	_ = api // Module route groups will be mounted here.
+
+	authSvc := auth.New()
+	authHandler := auth.NewHandler(authSvc)
+	auth.NewRouter(api, authHandler).SetupRoutes()
 }
 
-// Start runs the HTTP server and shuts it down gracefully when ctx is canceled.
 func (s *Server) Start(ctx context.Context) error {
 	addr := ":" + s.config.Port
 	httpServer := &http.Server{
