@@ -58,8 +58,8 @@ func (s *Server) SetupRoutes() {
 
 	api := s.router.Group("/api/v1")
 
-	authSvc := auth.New()
-	authHandler := auth.NewHandler(authSvc)
+	authSvc := auth.New(s.queries, s.config)
+	authHandler := auth.NewHandler(authSvc, s.config)
 	auth.NewRouter(api, authHandler).SetupRoutes()
 }
 

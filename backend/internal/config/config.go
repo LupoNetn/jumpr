@@ -10,12 +10,20 @@ import (
 )
 
 type Config struct {
-	AppEnv           string
-	Port             string
-	DatabaseURL      string
-	JWTAccessSecret  string
-	JWTRefreshSecret string
-	CORSOrigins      []string
+	AppEnv             string
+	Port               string
+	DatabaseURL        string
+	JWTAccessSecret    string
+	JWTRefreshSecret   string
+	GithubClientID     string
+	GithubClientSecret string
+	GithubRedirectURI  string
+	FrontendURL        string
+	CORSOrigins        []string
+}
+
+func (c *Config) IsProduction() bool {
+	return strings.EqualFold(strings.TrimSpace(c.AppEnv), "production")
 }
 
 // LoadEnv loads environment variables from .env (if present) and builds Config.
@@ -30,15 +38,50 @@ func LoadEnv() (*Config, error) {
 	}
 
 	cfg := &Config{
-		AppEnv:           ExtractEnv("APP_ENV", "development"),
-		Port:             ExtractEnv("PORT", "8080"),
-		DatabaseURL:      dbURL,
-		JWTAccessSecret:  ExtractEnv("JWT_ACCESS_SECRET", "dev-access-secret"),
-		JWTRefreshSecret: ExtractEnv("JWT_REFRESH_SECRET", "dev-refresh-secret"),
-		CORSOrigins:      splitCSV(ExtractEnv("CORS_ORIGINS", "http://localhost:3000")),
+		AppEnv:            ExtractEnv("APP_ENV", "development"),
+		Port:              ExtractEnv("PORT", "6060"),
+		DatabaseURL:       dbURL,
+		GithubRedirectURI: ExtractEnv("GITHUB_REDIRECT_URI", "http://localhost:6060/api/v1/auth/github/callback"),
+		FrontendURL:       ExtractEnv("FRONTEND_URL", "http://localhost:3000"),
+		CORSOrigins:       splitCSV(ExtractEnv("CORS_ORIGINS", "http://localhost:3000")),
+	}
+
+	secrets := []struct {
+		key string
+		dst *string
+	}{
+		{"JWT_ACCESS_SECRET", &cfg.JWTAccessSecret},
+		{"JWT_REFRESH_SECRET", &cfg.JWTRefreshSecret},
+		{"GITHUB_CLIENT_ID", &cfg.GithubClientID},
+		{"GITHUB_CLIENT_SECRET", &cfg.GithubClientSecret},
+	}
+	for _, secret := range secrets {
+		val, err := extractSecret(secret.key, cfg.IsProduction(), secret.key == "JWT_ACCESS_SECRET" || secret.key == "JWT_REFRESH_SECRET")
+		if err != nil {
+			return nil, err
+		}
+		*secret.dst = val
 	}
 
 	return cfg, nil
+}
+
+// extractSecret never logs the secret value. In production a missing secret
+// fails startup; in development a clearly-marked dev fallback is used.
+func extractSecret(key string, production, allowDevFallback bool) (string, error) {
+	val := strings.TrimSpace(os.Getenv(key))
+	if val != "" {
+		return val, nil
+	}
+	if production {
+		return "", fmt.Errorf("%s is required in production", key)
+	}
+	if !allowDevFallback {
+		logger.Warn("secret env var missing", "key", key)
+		return "", nil
+	}
+	logger.Warn("secret env var missing, using development fallback", "key", key)
+	return "dev-only-" + strings.ToLower(key), nil
 }
 
 func splitCSV(raw string) []string {
@@ -53,10 +96,11 @@ func splitCSV(raw string) []string {
 }
 
 // ExtractEnv reads an environment variable and returns fallback if empty or whitespace.
+// The fallback value is not logged, so this stays safe for any caller.
 func ExtractEnv(key, fallback string) string {
 	val := strings.TrimSpace(os.Getenv(key))
 	if val == "" {
-		logger.Warn("env var missing, using fallback", "key", key, "fallback", fallback)
+		logger.Warn("env var missing, using fallback", "key", key)
 		return fallback
 	}
 
