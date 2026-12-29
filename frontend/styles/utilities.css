@@ -28,17 +28,17 @@
 }
 
 .display {
-  font-size: clamp(3.4rem, 8.4vw, 7.8rem);
-  line-height: 0.9;
-  letter-spacing: -0.065em;
-  font-weight: 720;
+  font-size: clamp(3.6rem, 9vw, 8.4rem);
+  line-height: 0.88;
+  letter-spacing: -0.068em;
+  font-weight: 730;
 }
 
 .section-title {
-  font-size: clamp(2.35rem, 5vw, 4.7rem);
-  line-height: 0.98;
-  letter-spacing: -0.052em;
-  font-weight: 700;
+  font-size: clamp(2.5rem, 5.4vw, 5rem);
+  line-height: 0.96;
+  letter-spacing: -0.055em;
+  font-weight: 710;
 }
 
 .grid-field {
@@ -49,40 +49,77 @@
   mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
 }
 
-.hairline { border-color: var(--line); }
+.grid-field-deep {
+  background-image:
+    linear-gradient(var(--grid-deep) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-deep) 1px, transparent 1px);
+  background-size: 54px 54px;
+  mask-image: linear-gradient(to bottom, black 60%, transparent 105%);
+}
+
+/* Always-dark olive surface. Stays dark in both themes so feature
+   panels never flip into a pale slab. */
+.deep-surface {
+  background:
+    radial-gradient(52rem 30rem at 85% -10%, rgba(185, 243, 77, 0.16), transparent 60%),
+    radial-gradient(40rem 26rem at -10% 110%, rgba(242, 96, 29, 0.14), transparent 60%),
+    linear-gradient(160deg, var(--deep-soft), var(--deep) 55%);
+  color: var(--deep-text);
+}
+
+/* Warm tinted surface for cards on the light canvas. Never white. */
+.tint-surface {
+  background:
+    radial-gradient(30rem 18rem at 90% -20%, rgba(185, 243, 77, 0.35), transparent 65%),
+    linear-gradient(155deg, var(--tint), var(--sand));
+}
+
+.cta-surface {
+  background:
+    radial-gradient(44rem 26rem at 88% -30%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(36rem 24rem at -8% 115%, rgba(242, 96, 29, 0.35), transparent 62%),
+    linear-gradient(140deg, #d8ff7a, var(--accent) 45%, #93dd2e);
+}
 
 .primary-button,
 .secondary-button {
   display: inline-flex;
-  min-height: 3.25rem;
+  min-height: 3.35rem;
   align-items: center;
   justify-content: center;
   gap: 0.65rem;
   border-radius: 999px;
-  padding: 0.8rem 1.35rem;
+  padding: 0.85rem 1.45rem;
   font-size: 0.95rem;
-  font-weight: 680;
-  transition: transform 180ms ease, background-color 180ms ease,
-    border-color 180ms ease, color 180ms ease;
+  font-weight: 690;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease, background-color 200ms ease,
+    border-color 200ms ease, color 200ms ease;
 }
 
 .primary-button {
-  background: var(--ink);
-  color: var(--canvas);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 14px 34px rgba(140, 200, 40, 0.35);
 }
 
-.primary-button:hover { transform: translateY(-2px); }
+.primary-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 44px rgba(140, 200, 40, 0.45);
+}
+
 .primary-button:active { transform: translateY(0); }
 
 .secondary-button {
   border: 1px solid var(--line-strong);
   color: var(--ink);
-  background: color-mix(in srgb, var(--panel) 72%, transparent);
+  background: color-mix(in srgb, var(--tint) 65%, transparent);
 }
 
 .secondary-button:hover {
   transform: translateY(-2px);
   border-color: var(--ink);
+  background: var(--tint);
 }
 
 .text-link {
@@ -106,3 +143,25 @@
 
 .text-link:hover { color: var(--ink); }
 .text-link:hover::after { transform: scaleX(1); transform-origin: left; }
+
+.deep-link {
+  position: relative;
+  color: var(--deep-muted);
+  transition: color 180ms ease;
+}
+
+.deep-link::after {
+  position: absolute;
+  right: 0;
+  bottom: -0.28rem;
+  left: 0;
+  height: 1px;
+  background: var(--accent);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 220ms ease;
+}
+
+.deep-link:hover { color: var(--deep-text); }
+.deep-link:hover::after { transform: scaleX(1); transform-origin: left; }
