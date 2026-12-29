@@ -7,7 +7,7 @@ export const site = {
 } as const;
 
 export const navItems = [
-  { label: "Workflow", href: "/#workflow" },
-  { label: "Principles", href: "/#principles" },
-  { label: "Access", href: "/#access" },
+  { label: "How it works", href: "/#workflow" },
+  { label: "Why Jumpr", href: "/#principles" },
+  { label: "Your repos", href: "/#access" },
 ] as const;

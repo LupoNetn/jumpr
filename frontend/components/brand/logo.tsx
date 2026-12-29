@@ -4,7 +4,7 @@ export function LogoMark({ className = "h-9 w-9" }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`relative inline-grid shrink-0 place-items-center overflow-hidden rounded-[0.7rem] bg-ink text-accent ${className}`}
+      className={`relative inline-grid shrink-0 place-items-center overflow-hidden rounded-[0.7rem] border border-deep-text/15 bg-deep text-accent ${className}`}
     >
       <svg viewBox="0 0 36 36" className="h-[78%] w-[78%]" fill="none">
         <path

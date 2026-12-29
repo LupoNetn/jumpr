@@ -7,9 +7,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Jumpr — Push code. Watch it land.", template: "%s — Jumpr" },
+  title: { default: "Jumpr — Push code. See it live.", template: "%s — Jumpr" },
   description:
-    "Jumpr is a deployment platform for web services built around selected GitHub repositories and health-gated releases.",
+    "Pick a GitHub repo. Jumpr builds your app, runs it, and gives you a link to share.",
 };
 
 const themeScript = `

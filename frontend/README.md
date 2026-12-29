@@ -1,6 +1,6 @@
 # Jumpr frontend
 
-Next.js frontend for Jumpr, a deployment platform for web services from selected GitHub repositories.
+Next.js frontend for Jumpr. Pick a GitHub repo, push code, get a link.
 
 ## Run locally
 
