@@ -29,7 +29,7 @@ func (h *handler) loginHandler(c *gin.Context) {
 
 	redirectURI := os.Getenv("GITHUB_REDIRECT_URI")
 	if redirectURI == "" {
-		redirectURI = "http://localhost:8080/auth/github/callback"
+		redirectURI = "http://localhost:6060/auth/github/callback"
 	}
 
 	state, err := generateState(32)
