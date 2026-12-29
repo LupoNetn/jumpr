@@ -1,61 +1,78 @@
 package auth
 
 import (
-	"crypto/rand"
-	"encoding/base64"
 	"net/http"
-	"net/url"
-	"os"
 
 	"github.com/gin-gonic/gin"
+	"github.com/luponetn/jumpr/internal/config"
 )
 
-type handler struct {
-	service Service
-}
-
-func NewHandler(s Service) *handler {
-	return &handler{
-		service: s,
-	}
+func NewHandler(s Service, cfg *config.Config) *handler {
+	return &handler{service: s, config: cfg}
 }
 
 func (h *handler) loginHandler(c *gin.Context) {
-	clientID := os.Getenv("GITHUB_CLIENT_ID")
-	if clientID == "" {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "github oauth is not configured"})
-		return
-	}
-
-	redirectURI := os.Getenv("GITHUB_REDIRECT_URI")
-	if redirectURI == "" {
-		redirectURI = "http://localhost:6060/auth/github/callback"
-	}
-
 	state, err := generateState(32)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate oauth state"})
 		return
 	}
-
-	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie("oauth_state", state, 600, "/", "", false, true)
-
-	authURL, _ := url.Parse("https://github.com/login/oauth/authorize")
-	q := authURL.Query()
-	q.Set("client_id", clientID)
-	q.Set("redirect_uri", redirectURI)
-	q.Set("state", state)
-	q.Set("scope", "read:user user:email")
-	authURL.RawQuery = q.Encode()
-
-	c.Redirect(http.StatusFound, authURL.String())
+	authURL, err := h.service.GithubLoginURL(state)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "github oauth is not configured"})
+		return
+	}
+	h.setCookie(c, oauthStateCookie, state, 600)
+	c.Redirect(http.StatusFound, authURL)
 }
 
-func generateState(numBytes int) (string, error) {
-	b := make([]byte, numBytes)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
+func (h *handler) callbackHandler(c *gin.Context) {
+	cookieState, _ := c.Cookie(oauthStateCookie)
+	h.setCookie(c, oauthStateCookie, "", -1)
+	if !verifyState(cookieState, c.Query("state")) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid oauth state"})
+		return
 	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
+	code := c.Query("code")
+	if code == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "missing oauth code"})
+		return
+	}
+	tokens, _, err := h.service.CompleteGithubLogin(c.Request.Context(), code)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "github login failed"})
+		return
+	}
+	h.setSessionCookies(c, tokens)
+	c.Redirect(http.StatusFound, h.config.FrontendURL)
+}
+
+func (h *handler) refreshHandler(c *gin.Context) {
+	refreshToken, err := c.Cookie(refreshTokenCookie)
+	if err != nil || refreshToken == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "missing refresh token"})
+		return
+	}
+	tokens, _, err := h.service.RefreshSession(c.Request.Context(), refreshToken)
+	if err != nil {
+		h.clearSessionCookies(c)
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid refresh token"})
+		return
+	}
+	h.setSessionCookies(c, tokens)
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
+func (h *handler) meHandler(c *gin.Context) {
+	user, err := h.service.GetUserByID(c.Request.Context(), c.GetString(userIDContextKey))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": user})
+}
+
+func (h *handler) logoutHandler(c *gin.Context) {
+	h.clearSessionCookies(c)
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
