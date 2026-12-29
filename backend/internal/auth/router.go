@@ -2,11 +2,6 @@ package auth
 
 import "github.com/gin-gonic/gin"
 
-type router struct {
-	rg *gin.RouterGroup
-	h  *handler
-}
-
 func NewRouter(r *gin.RouterGroup, h *handler) *router {
 	return &router{
 		rg: r,

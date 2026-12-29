@@ -39,9 +39,9 @@ func LoadEnv() (*Config, error) {
 
 	cfg := &Config{
 		AppEnv:            ExtractEnv("APP_ENV", "development"),
-		Port:              ExtractEnv("PORT", "8080"),
+		Port:              ExtractEnv("PORT", "6060"),
 		DatabaseURL:       dbURL,
-		GithubRedirectURI: ExtractEnv("GITHUB_REDIRECT_URI", "http://localhost:8080/api/v1/auth/github/callback"),
+		GithubRedirectURI: ExtractEnv("GITHUB_REDIRECT_URI", "http://localhost:6060/api/v1/auth/github/callback"),
 		FrontendURL:       ExtractEnv("FRONTEND_URL", "http://localhost:3000"),
 		CORSOrigins:       splitCSV(ExtractEnv("CORS_ORIGINS", "http://localhost:3000")),
 	}

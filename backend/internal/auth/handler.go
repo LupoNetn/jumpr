@@ -1,50 +1,14 @@
 package auth
 
 import (
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/base64"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/luponetn/jumpr/internal/config"
 )
 
-const (
-	oauthStateCookie   = "oauth_state"
-	accessTokenCookie  = "access_token"
-	refreshTokenCookie = "refresh_token"
-	userIDContextKey   = "user_id"
-	githubLoginKey     = "github_login"
-)
-
-type handler struct {
-	service Service
-	config  *config.Config
-}
-
 func NewHandler(s Service, cfg *config.Config) *handler {
 	return &handler{service: s, config: cfg}
-}
-
-func (h *handler) secureCookies() bool {
-	return strings.EqualFold(strings.TrimSpace(h.config.AppEnv), "production")
-}
-
-func (h *handler) setCookie(c *gin.Context, name, value string, maxAge int) {
-	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(name, value, maxAge, "/", "", h.secureCookies(), true)
-}
-
-func (h *handler) setSessionCookies(c *gin.Context, tokens Tokens) {
-	h.setCookie(c, accessTokenCookie, tokens.AccessToken, int(accessTokenTTL.Seconds()))
-	h.setCookie(c, refreshTokenCookie, tokens.RefreshToken, int(refreshTokenTTL.Seconds()))
-}
-
-func (h *handler) clearSessionCookies(c *gin.Context) {
-	h.setCookie(c, accessTokenCookie, "", -1)
-	h.setCookie(c, refreshTokenCookie, "", -1)
 }
 
 func (h *handler) loginHandler(c *gin.Context) {
@@ -60,13 +24,6 @@ func (h *handler) loginHandler(c *gin.Context) {
 	}
 	h.setCookie(c, oauthStateCookie, state, 600)
 	c.Redirect(http.StatusFound, authURL)
-}
-
-func verifyState(cookieState, queryState string) bool {
-	if cookieState == "" || queryState == "" {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(cookieState), []byte(queryState)) == 1
 }
 
 func (h *handler) callbackHandler(c *gin.Context) {
@@ -118,12 +75,4 @@ func (h *handler) meHandler(c *gin.Context) {
 func (h *handler) logoutHandler(c *gin.Context) {
 	h.clearSessionCookies(c)
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
-}
-
-func generateState(numBytes int) (string, error) {
-	b := make([]byte, numBytes)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
 }
