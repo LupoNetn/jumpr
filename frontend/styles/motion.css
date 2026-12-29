@@ -1,0 +1,51 @@
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes route-draw {
+  from { stroke-dashoffset: 1100; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes soft-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.72; }
+  50% { transform: scale(1.7); opacity: 0.18; }
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-10px) rotate(1deg); }
+}
+
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.hero-enter { animation: rise-in 850ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hero-enter-late { animation: rise-in 850ms 140ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.route-line {
+  stroke-dasharray: 1100;
+  animation: route-draw 2.4s 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pulse-ring { animation: soft-pulse 2.8s ease-in-out infinite; }
+.float-slow { animation: float-slow 7s ease-in-out infinite; }
+.ticker-track { animation: ticker 28s linear infinite; }
+
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 760ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; }
+  .route-packet { display: none; }
+}
