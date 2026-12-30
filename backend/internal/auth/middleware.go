@@ -31,3 +31,8 @@ func RequireAuth(service Service) gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// UserIDFromContext returns the authenticated user's ID set by RequireAuth.
+func UserIDFromContext(c *gin.Context) string {
+	return c.GetString(userIDContextKey)
+}

@@ -1,0 +1,113 @@
+package githubapp
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/luponetn/jumpr/internal/config"
+	"github.com/luponetn/jumpr/internal/db/sqlc"
+)
+
+type Service interface {
+	InstallationURL(state string) (string, error)
+	CompleteInstallation(ctx context.Context, userID string, installationID int64) (sqlc.GithubInstallation, error)
+}
+
+type service struct {
+	queries    *sqlc.Queries
+	config     *config.Config
+	httpClient *http.Client
+	apiBaseURL string
+}
+
+func New(queries *sqlc.Queries, cfg *config.Config) Service {
+	return &service{
+		queries:    queries,
+		config:     cfg,
+		httpClient: &http.Client{Timeout: 15 * time.Second},
+		apiBaseURL: "https://api.github.com",
+	}
+}
+
+func (s *service) InstallationURL(state string) (string, error) {
+	if s.config.GithubAppSlug == "" {
+		return "", errors.New("github app is not configured")
+	}
+	u, err := url.Parse(fmt.Sprintf("https://github.com/apps/%s/installations/new", url.PathEscape(s.config.GithubAppSlug)))
+	if err != nil {
+		return "", err
+	}
+	q := u.Query()
+	q.Set("state", state)
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
+func (s *service) CompleteInstallation(ctx context.Context, userID string, installationID int64) (sqlc.GithubInstallation, error) {
+	if installationID <= 0 {
+		return sqlc.GithubInstallation{}, errors.New("invalid installation id")
+	}
+	var uid pgtype.UUID
+	if err := uid.Scan(userID); err != nil {
+		return sqlc.GithubInstallation{}, fmt.Errorf("invalid user id: %w", err)
+	}
+	user, err := s.queries.GetUserByID(ctx, uid)
+	if err != nil {
+		return sqlc.GithubInstallation{}, fmt.Errorf("load user: %w", err)
+	}
+
+	appJWT, err := s.signAppJWT()
+	if err != nil {
+		return sqlc.GithubInstallation{}, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/app/installations/%d", s.apiBaseURL, installationID), nil)
+	if err != nil {
+		return sqlc.GithubInstallation{}, err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Authorization", "Bearer "+appJWT)
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return sqlc.GithubInstallation{}, fmt.Errorf("fetch installation: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return sqlc.GithubInstallation{}, fmt.Errorf("github api returned %d", resp.StatusCode)
+	}
+
+	var inst githubInstallationResponse
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&inst); err != nil {
+		return sqlc.GithubInstallation{}, fmt.Errorf("decode installation response: %w", err)
+	}
+	if err := verifyInstallationOwnership(inst, installationID, user.GithubID); err != nil {
+		return sqlc.GithubInstallation{}, err
+	}
+
+	var idBytes [16]byte
+	if _, err := rand.Read(idBytes[:]); err != nil {
+		return sqlc.GithubInstallation{}, err
+	}
+	idBytes[6] = (idBytes[6] & 0x0f) | 0x40
+	idBytes[8] = (idBytes[8] & 0x3f) | 0x80
+
+	return s.queries.UpsertGitHubInstallation(ctx, sqlc.UpsertGitHubInstallationParams{
+		ID:             pgtype.UUID{Bytes: idBytes, Valid: true},
+		UserID:         uid,
+		InstallationID: installationID,
+		AccountID:      inst.Account.ID,
+		AccountLogin:   inst.Account.Login,
+		AccountType:    inst.Account.Type,
+	})
+}
