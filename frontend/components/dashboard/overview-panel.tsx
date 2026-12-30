@@ -1,6 +1,8 @@
-import { ArrowIcon, GithubIcon } from "@/components/brand/icons";
+"use client";
+
+import { ArrowIcon, FolderIcon, GithubIcon, PlusIcon, RefreshIcon, SearchIcon } from "@/components/brand/icons";
 import type { RepositoriesState } from "@/components/dashboard/repositories-panel";
-import { RepositoryRow } from "@/components/dashboard/repository-row";
+import { RepositoryCard } from "@/components/dashboard/repository-card";
 import type { DashboardUser, GitHubInstallation } from "@/lib/dashboard";
 import { site } from "@/lib/site";
 
@@ -8,56 +10,159 @@ type Props = {
   user: DashboardUser;
   installations: GitHubInstallation[];
   repositories: RepositoriesState;
+  query: string;
+  refreshing: boolean;
+  onQueryChange: (query: string) => void;
+  onRefresh: () => void;
   onOpenRepositories: () => void;
   onOpenProjects: () => void;
   onOpenGitHub: () => void;
 };
 
-export function OverviewPanel({ user, installations, repositories, onOpenRepositories, onOpenProjects, onOpenGitHub }: Props) {
+export function OverviewPanel({ user, installations, repositories, query, refreshing, onQueryChange, onRefresh, onOpenRepositories, onOpenProjects, onOpenGitHub }: Props) {
   const connected = installations.length > 0;
-  const repoCount = repositories.status === "ready" ? repositories.repos.length : null;
-  const recent = repositories.status === "ready" ? repositories.repos.slice(0, 4) : [];
+  const repos = repositories.status === "ready" ? repositories.repos : [];
+  const needle = query.trim().toLowerCase();
+  const visible = needle
+    ? repos.filter((repo) => [repo.full_name, repo.description ?? "", repo.language ?? ""].join(" ").toLowerCase().includes(needle))
+    : repos;
+  const recent = visible.slice(0, 6);
+
   return (
     <section aria-labelledby="overview-title">
-      <div className="dash-page-head">
-        <div>
-          <h1 id="overview-title">Overview</h1>
-          <p>Signed in as @{user.github_login}. {connected ? "Your selected repositories are ready for project creation." : "Connect GitHub to choose repositories Jumpr can deploy."}</p>
+      <div className="dash-overview-hero">
+        <h1 id="overview-title">{connected ? "What will you deploy?" : "Connect GitHub to get started"}</h1>
+        <p>
+          Signed in as @{user.github_login}.{" "}
+          {connected
+            ? "These are the repositories you selected on GitHub. Pick one when project creation lands."
+            : "Choose the repositories Jumpr may deploy. Nothing else is shared."}
+        </p>
+        <form
+          className="dash-command"
+          role="search"
+          onSubmit={(event) => { event.preventDefault(); onOpenRepositories(); }}
+        >
+          <SearchIcon className="h-4 w-4" />
+          <label className="sr-only" htmlFor="dash-command-input">Search your repositories</label>
+          <input
+            id="dash-command-input"
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            type="search"
+            placeholder="Search your repositories…"
+            autoComplete="off"
+          />
+          {query ? <button type="button" aria-label="Clear search" onClick={() => onQueryChange("")}>×</button> : null}
+          <kbd>⌘K</kbd>
+        </form>
+        <div className="dash-quick-actions" aria-label="Quick actions">
+          <button type="button" disabled className="dash-pill is-disabled" aria-describedby="quick-import-next" title="Project creation is the next step">
+            <PlusIcon className="h-3.5 w-3.5" />Import from GitHub
+          </button>
+          <span id="quick-import-next" className="sr-only">Importing arrives with project creation, the next step.</span>
+          <a href={site.githubInstallUrl} className="dash-pill">
+            <GithubIcon className="h-3.5 w-3.5" />{connected ? "Manage access" : "Connect GitHub"}
+          </a>
+          {connected ? (
+            <button type="button" onClick={onRefresh} disabled={refreshing} className="dash-pill">
+              <RefreshIcon className={`h-3.5 w-3.5 ${refreshing ? "dash-spin" : ""}`} />{refreshing ? "Refreshing" : "Refresh repos"}
+            </button>
+          ) : null}
+          <button type="button" onClick={onOpenProjects} className="dash-pill">
+            <FolderIcon className="h-3.5 w-3.5" />View projects
+          </button>
         </div>
-        {connected ? (
-          <button type="button" onClick={onOpenRepositories} className="dash-button dash-button-primary">View repositories <ArrowIcon className="h-3.5 w-3.5" /></button>
-        ) : (
-          <a href={site.githubInstallUrl} className="dash-button dash-button-primary"><GithubIcon className="h-4 w-4" />Connect GitHub</a>
-        )}
       </div>
 
-      <div className="dash-stat-strip" aria-label="Workspace status">
-        <div><span>GitHub</span><strong><span className={`dash-dot ${connected ? "is-on" : ""}`} />{connected ? "Connected" : "Not connected"}</strong><small>{connected ? installations.map((i) => `@${i.account_login}`).join(", ") : "No account linked"}</small></div>
-        <div><span>Repositories</span><strong>{repoCount === null ? "—" : repoCount}</strong><small>{repositories.status === "error" ? "GitHub list unavailable" : repositories.status === "ready" ? "Accessible to Jumpr" : "Loading from GitHub"}</small></div>
-        <div><span>Projects</span><strong>0</strong><small>Creation comes next</small></div>
-        <div><span>Next step</span><strong className="dash-stat-text">{connected ? "Pick a repository" : "Connect GitHub"}</strong><button type="button" onClick={connected ? onOpenRepositories : onOpenGitHub} className="dash-inline-link">{connected ? "Open repositories" : "Review connection"} <ArrowIcon className="h-3 w-3" /></button></div>
-      </div>
+      <div className="dash-overview-grid">
+        <div className="dash-overview-main">
+          <div className="dash-section-head">
+            <div>
+              <h2>{needle ? "Matching repositories" : "Recent repositories"}</h2>
+              <p>Latest repositories GitHub has given Jumpr access to.</p>
+            </div>
+            {repos.length ? <button type="button" onClick={onOpenRepositories} className="dash-button">View all</button> : null}
+          </div>
 
-      <div className="dash-section-head">
-        <div><h2>Recently pushed</h2><p>Latest repositories GitHub has given Jumpr access to.</p></div>
-        {recent.length ? <button type="button" onClick={onOpenRepositories} className="dash-button">View all</button> : null}
-      </div>
-      {repositories.status === "loading" || repositories.status === "idle" ? (
-        <div aria-label="Loading repositories" className="dash-panel"><div className="dashboard-skeleton dash-skeleton-row" /><div className="dashboard-skeleton dash-skeleton-row" /><div className="dashboard-skeleton dash-skeleton-row" /></div>
-      ) : repositories.status === "error" ? (
-        <div role="alert" className="dash-empty"><h3>Repositories could not be loaded</h3><p>Your GitHub connection is still saved. Open repositories to retry.</p><button type="button" onClick={onOpenRepositories} className="dash-button">Open repositories</button></div>
-      ) : recent.length ? (
-        <ul className="dash-repo-list">{recent.map((repo) => <RepositoryRow key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} />)}</ul>
-      ) : (
-        <div className="dash-empty">
-          <h3>{connected ? "No repositories selected" : "No repositories yet"}</h3>
-          <p>{connected ? "Choose repositories on GitHub, then refresh the list." : "Connect GitHub and select the repositories you want to deploy."}</p>
-          <div className="dash-empty-actions">
-            <a href={site.githubInstallUrl} className="dash-button dash-button-primary">{connected ? "Choose repositories" : "Connect GitHub"}</a>
-            <button type="button" onClick={onOpenProjects} className="dash-button">View projects</button>
+          {repositories.status === "loading" || repositories.status === "idle" ? (
+            <div aria-label="Loading repositories" className="dash-card-grid">
+              <div className="dashboard-skeleton dash-skeleton-card" />
+              <div className="dashboard-skeleton dash-skeleton-card" />
+              <div className="dashboard-skeleton dash-skeleton-card" />
+              <div className="dashboard-skeleton dash-skeleton-card" />
+            </div>
+          ) : repositories.status === "error" ? (
+            <div role="alert" className="dash-empty">
+              <h3>Repositories could not be loaded</h3>
+              <p>Your GitHub connection is still saved. Open repositories to retry.</p>
+              <button type="button" onClick={onOpenRepositories} className="dash-button">Open repositories</button>
+            </div>
+          ) : recent.length ? (
+            <ul className="dash-card-grid">
+              {recent.map((repo) => <RepositoryCard key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} />)}
+            </ul>
+          ) : (
+            <div className="dash-empty">
+              <h3>{needle ? "No repositories match" : connected ? "No repositories selected" : "No repositories yet"}</h3>
+              <p>{needle ? "Try a different search." : connected ? "Choose repositories on GitHub, then refresh the list." : "Connect GitHub and select the repositories you want to deploy."}</p>
+              <div className="dash-empty-actions">
+                {needle ? (
+                  <button type="button" onClick={() => onQueryChange("")} className="dash-button dash-button-primary">Clear search</button>
+                ) : (
+                  <a href={site.githubInstallUrl} className="dash-button dash-button-primary">{connected ? "Choose repositories" : "Connect GitHub"}</a>
+                )}
+                <button type="button" onClick={onOpenProjects} className="dash-button">View projects</button>
+              </div>
+            </div>
+          )}
+
+          <div className="dash-section-head">
+            <div>
+              <h2>Projects</h2>
+              <p>Apps created from these repositories will live here.</p>
+            </div>
+          </div>
+          <div className="dash-empty dash-empty-compact">
+            <h3>No projects yet</h3>
+            <p>Project creation is the next piece being built. Your repositories above are already real and ready.</p>
+            <button type="button" onClick={onOpenProjects} className="dash-inline-link">See what comes next <ArrowIcon className="h-3 w-3" /></button>
           </div>
         </div>
-      )}
+
+        <aside className="dash-overview-rail" aria-label="Workspace status">
+          <div className="dash-panel">
+            <div className="dash-panel-head">
+              <h2 className="dash-rail-title">GitHub connection</h2>
+              <span className="dash-status"><span className={`dash-dot ${connected ? "is-on" : ""}`} />{connected ? "Connected" : "Not connected"}</span>
+            </div>
+            <dl className="dash-rail-rows">
+              <div><dt>Account</dt><dd>{connected ? installations.map((i) => `@${i.account_login}`).join(", ") : "No account linked"}</dd></div>
+              <div><dt>Scope</dt><dd>Selected repositories only</dd></div>
+              <div>
+                <dt>Repositories</dt>
+                <dd>{repositories.status === "ready" ? `${repos.length} accessible` : repositories.status === "error" ? "Unavailable" : "Loading…"}</dd>
+              </div>
+              <div><dt>Projects</dt><dd>0 · creation next</dd></div>
+            </dl>
+            <div className="dash-rail-actions">
+              <a href={site.githubInstallUrl} className="dash-button">{connected ? "Manage access" : "Connect GitHub"}</a>
+              <button type="button" onClick={onOpenGitHub} className="dash-button dash-button-ghost">Details</button>
+            </div>
+          </div>
+
+          <div className="dash-panel dash-next-card">
+            <p className="dash-kicker">Next step</p>
+            <h2>{connected ? "Pick a repository" : "Connect GitHub"}</h2>
+            <p>{connected ? "Project creation turns one of these repositories into a deployable app." : "GitHub will ask which repositories Jumpr may access."}</p>
+            {connected ? (
+              <button type="button" onClick={onOpenRepositories} className="dash-button dash-button-primary">Open repositories <ArrowIcon className="h-3.5 w-3.5" /></button>
+            ) : (
+              <a href={site.githubInstallUrl} className="dash-button dash-button-primary"><GithubIcon className="h-4 w-4" />Connect GitHub</a>
+            )}
+          </div>
+        </aside>
+      </div>
     </section>
   );
 }

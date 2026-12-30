@@ -31,6 +31,8 @@ export function DashboardShell() {
   const [view, setView] = useState<ViewState>({ status: "loading" });
   const [repositories, setRepositories] = useState<RepositoriesState>({ status: "idle" });
   const [refreshing, setRefreshing] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [repoQuery, setRepoQuery] = useState("");
   const justConnected = useSyncExternalStore(subscribeToHash, connectedFromUrl, () => false);
   const [attempt, setAttempt] = useState(0);
   const activeTab = useSyncExternalStore(subscribeToHash, tabFromHash, () => "overview" as DashboardTab);
@@ -61,6 +63,23 @@ export function DashboardShell() {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
+
+  const focusCommand = useCallback(() => {
+    if (tabFromHash() !== "overview") changeTab("overview");
+    window.setTimeout(() => document.getElementById("dash-command-input")?.focus(), 60);
+  }, [changeTab]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        focusCommand();
+      }
+      if (event.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focusCommand]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -94,9 +113,9 @@ export function DashboardShell() {
   const installations = view.status === "ready" ? view.installations : [];
   return (
     <div className="dashboard-app">
-      <DashboardSidebar user={user} installations={installations} activeTab={activeTab} onTabChange={changeTab} />
+      <DashboardSidebar user={user} installations={installations} activeTab={activeTab} sidebarOpen={sidebarOpen} onTabChange={changeTab} onFind={focusCommand} onToggleSidebar={setSidebarOpen} />
       <div className="dash-column">
-        <DashboardTopbar user={user} activeTab={activeTab} onLogout={handleLogout} />
+        <DashboardTopbar user={user} installations={installations} activeTab={activeTab} refreshing={refreshing} onToggleSidebar={setSidebarOpen} onRefresh={() => void loadRepositories(connected)} onLogout={handleLogout} />
         <main className="dash-main">
           {view.status === "loading" ? <DashboardLoading /> : null}
           {view.status === "signed-out" ? <DashboardSignedOut /> : null}
@@ -109,10 +128,10 @@ export function DashboardShell() {
                   GitHub connected. Loading the repositories you selected.
                 </div>
               ) : null}
-              {activeTab === "overview" ? <OverviewPanel user={view.user} installations={view.installations} repositories={repositories} onOpenRepositories={() => changeTab("repositories")} onOpenProjects={() => changeTab("projects")} onOpenGitHub={() => changeTab("github")} /> : null}
-              {activeTab === "repositories" ? <RepositoriesPanel connected={connected} state={repositories} refreshing={refreshing} onRefresh={() => void loadRepositories(connected)} /> : null}
+              {activeTab === "overview" ? <OverviewPanel user={view.user} installations={view.installations} repositories={repositories} query={repoQuery} refreshing={refreshing} onQueryChange={setRepoQuery} onRefresh={() => void loadRepositories(connected)} onOpenRepositories={() => changeTab("repositories")} onOpenProjects={() => changeTab("projects")} onOpenGitHub={() => changeTab("github")} /> : null}
+              {activeTab === "repositories" ? <RepositoriesPanel connected={connected} state={repositories} refreshing={refreshing} query={repoQuery} onQueryChange={setRepoQuery} onRefresh={() => void loadRepositories(connected)} /> : null}
               {activeTab === "projects" ? <ProjectsPanel connected={connected} onOpenRepositories={() => changeTab("repositories")} /> : null}
-              {activeTab === "github" ? <ConnectionPanel installations={view.installations} /> : null}
+              {activeTab === "github" ? <ConnectionPanel installations={view.installations} repositories={repositories} /> : null}
             </>
           ) : null}
         </main>

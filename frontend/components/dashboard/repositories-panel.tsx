@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { GithubIcon, RefreshIcon, SearchIcon } from "@/components/brand/icons";
 import { RepositoryRow } from "@/components/dashboard/repository-row";
 import type { GitHubRepository } from "@/lib/dashboard";
@@ -11,11 +11,18 @@ export type RepositoriesState =
   | { status: "error" }
   | { status: "ready"; repos: GitHubRepository[] };
 
-type Props = { connected: boolean; state: RepositoriesState; refreshing: boolean; onRefresh: () => void };
+type Props = {
+  connected: boolean;
+  state: RepositoriesState;
+  refreshing: boolean;
+  query: string;
+  onQueryChange: (query: string) => void;
+  onRefresh: () => void;
+};
 
-export function RepositoriesPanel({ connected, state, refreshing, onRefresh }: Props) {
-  const [query, setQuery] = useState("");
+export function RepositoriesPanel({ connected, state, refreshing, query, onQueryChange, onRefresh }: Props) {
   const [account, setAccount] = useState("all");
+  const searchRef = useRef<HTMLInputElement>(null);
   const repos = useMemo(() => state.status === "ready" ? state.repos : [], [state]);
   const accounts = useMemo(() => [...new Set(repos.map((repo) => repo.account_login))].sort(), [repos]);
   const visible = repos.filter((repo) => {
@@ -23,6 +30,18 @@ export function RepositoriesPanel({ connected, state, refreshing, onRefresh }: P
     const needle = query.trim().toLowerCase();
     return matchesAccount && (!needle || [repo.full_name, repo.description ?? "", repo.language ?? ""].join(" ").toLowerCase().includes(needle));
   });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <section aria-labelledby="repositories-title">
@@ -55,8 +74,8 @@ export function RepositoriesPanel({ connected, state, refreshing, onRefresh }: P
             <label className="dash-search">
               <SearchIcon className="h-4 w-4" />
               <span className="sr-only">Search repositories</span>
-              <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="Search repositories…" />
-              {query ? <button type="button" onClick={() => setQuery("")} aria-label="Clear search">×</button> : null}
+              <input ref={searchRef} value={query} onChange={(event) => onQueryChange(event.target.value)} type="search" placeholder="Search repositories…" />
+              {query ? <button type="button" onClick={() => onQueryChange("")} aria-label="Clear search">×</button> : <kbd>⌘F</kbd>}
             </label>
             {accounts.length > 1 ? (
               <div aria-label="Filter by account" className="dash-segmented">
@@ -72,7 +91,7 @@ export function RepositoriesPanel({ connected, state, refreshing, onRefresh }: P
           {visible.length ? (
             <ul className="dash-repo-list">{visible.map((repo) => <RepositoryRow key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} />)}</ul>
           ) : (
-            <div className="dash-empty"><h2>No repositories match</h2><p>Try a different search or account.</p><button type="button" onClick={() => { setQuery(""); setAccount("all"); }} className="dash-button">Clear filters</button></div>
+            <div className="dash-empty"><h2>No repositories match</h2><p>Try a different search or account.</p><button type="button" onClick={() => { onQueryChange(""); setAccount("all"); }} className="dash-button">Clear filters</button></div>
           )}
           <p className="dash-footnote">Project creation is next. “Create app next” stays disabled until that flow is real.</p>
         </>
@@ -83,7 +102,7 @@ export function RepositoriesPanel({ connected, state, refreshing, onRefresh }: P
 
 function Empty({ title, body, action }: { title: string; body: string; action: string }) {
   return (
-    <div className="dash-empty">
+    <div className="dash-empty dash-empty-centered">
       <span className="dash-empty-icon"><GithubIcon className="h-5 w-5" /></span>
       <h2>{title}</h2><p>{body}</p>
       <a href={site.githubInstallUrl} className="dash-button dash-button-primary">{action}</a>

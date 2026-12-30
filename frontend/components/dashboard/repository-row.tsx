@@ -1,16 +1,6 @@
 import { ArrowUpRightIcon, LockIcon, RepoIcon } from "@/components/brand/icons";
+import { relativeDate } from "@/components/dashboard/repository-card";
 import type { GitHubRepository } from "@/lib/dashboard";
-
-function relativeDate(value?: string | null) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  const seconds = Math.round((date.getTime() - Date.now()) / 1000);
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [["year",31536000],["month",2592000],["week",604800],["day",86400],["hour",3600],["minute",60]];
-  const formatter = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  for (const [unit, size] of units) if (Math.abs(seconds) >= size) return formatter.format(Math.round(seconds / size), unit);
-  return "just now";
-}
 
 export function RepositoryRow({ repo }: { repo: GitHubRepository }) {
   const pushed = relativeDate(repo.pushed_at ?? repo.updated_at);
@@ -26,6 +16,7 @@ export function RepositoryRow({ repo }: { repo: GitHubRepository }) {
         </div>
         {repo.description ? <p className="dash-repo-desc">{repo.description}</p> : null}
         <p className="dash-repo-meta">
+          <span className="dash-status-inline"><span className="dash-dot is-on" />Connected</span><span aria-hidden="true">·</span>
           <span>@{repo.account_login}</span><span aria-hidden="true">·</span>
           <span className="dash-mono">{repo.default_branch || "no branch"}</span>
           {repo.language ? <><span aria-hidden="true">·</span><span>{repo.language}</span></> : null}
