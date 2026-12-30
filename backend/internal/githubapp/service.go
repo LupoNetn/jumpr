@@ -19,6 +19,7 @@ import (
 type Service interface {
 	InstallationURL(state string) (string, error)
 	CompleteInstallation(ctx context.Context, userID string, installationID int64) (sqlc.GithubInstallation, error)
+	ListInstallations(ctx context.Context, userID string) ([]InstallationSummary, error)
 }
 
 type service struct {
@@ -49,6 +50,22 @@ func (s *service) InstallationURL(state string) (string, error) {
 	q.Set("state", state)
 	u.RawQuery = q.Encode()
 	return u.String(), nil
+}
+
+func (s *service) ListInstallations(ctx context.Context, userID string) ([]InstallationSummary, error) {
+	uid, err := parseUserID(userID)
+	if err != nil {
+		return nil, err
+	}
+	installations, err := s.queries.ListGitHubInstallationsByUser(ctx, uid)
+	if err != nil {
+		return nil, fmt.Errorf("list github installations: %w", err)
+	}
+	summaries := make([]InstallationSummary, 0, len(installations))
+	for _, inst := range installations {
+		summaries = append(summaries, installationSummary(inst))
+	}
+	return summaries, nil
 }
 
 func (s *service) CompleteInstallation(ctx context.Context, userID string, installationID int64) (sqlc.GithubInstallation, error) {

@@ -45,6 +45,18 @@ func (h *handler) installationHandler(c *gin.Context) {
 	c.Redirect(http.StatusFound, installURL)
 }
 
+func (h *handler) listInstallationsHandler(c *gin.Context) {
+	installations, err := h.service.ListInstallations(
+		c.Request.Context(),
+		auth.UserIDFromContext(c),
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load github installations"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"installations": installations})
+}
+
 func (h *handler) callbackHandler(c *gin.Context) {
 	cookieState, _ := c.Cookie(installStateCookie)
 	secure := strings.EqualFold(strings.TrimSpace(h.config.AppEnv), "production")

@@ -15,6 +15,9 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/luponetn/jumpr/internal/db/sqlc"
 )
 
 // verifyInstallationOwnership proves the installation belongs to the logged-in
@@ -39,6 +42,27 @@ func verifyInstallationOwnership(inst githubInstallationResponse, installationID
 		return ErrOrganizationUnsupported
 	default:
 		return errors.New("invalid installation account metadata")
+	}
+}
+
+func parseUserID(userID string) (pgtype.UUID, error) {
+	var uid pgtype.UUID
+	if err := uid.Scan(userID); err != nil {
+		return pgtype.UUID{}, fmt.Errorf("invalid user id: %w", err)
+	}
+	return uid, nil
+}
+
+func installationSummary(inst sqlc.GithubInstallation) InstallationSummary {
+	createdAt := time.Time{}
+	if inst.CreatedAt.Valid {
+		createdAt = inst.CreatedAt.Time
+	}
+	return InstallationSummary{
+		ID:           inst.ID.String(),
+		AccountLogin: inst.AccountLogin,
+		AccountType:  inst.AccountType,
+		CreatedAt:    createdAt,
 	}
 }
 
