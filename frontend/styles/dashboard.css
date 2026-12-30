@@ -98,7 +98,11 @@
   background: var(--d-rail-active); color: var(--d-rail-muted);
   font-size: 13px; font-weight: 550; cursor: pointer; text-align: left;
 }
-.dash-find span { flex: 1; }
+.dash-find > svg, .dash-find > kbd { flex: 0 0 auto; }
+.dash-find span {
+  min-width: 0; flex: 1 1 auto; overflow: hidden;
+  line-height: 1.2; text-overflow: ellipsis; white-space: nowrap;
+}
 .dash-find:hover { color: var(--d-rail-text); border-color: var(--d-line-strong); }
 .dash-nav { display: grid; gap: 2px; }
 .dash-nav-label { padding: 2px 10px 5px; color: var(--d-rail-muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -196,8 +200,13 @@ a.dash-nav-item:hover { background: color-mix(in srgb, var(--d-rail-active) 65%,
   padding: 0 12px 0 14px; border: 1px solid var(--d-line-strong); border-radius: 12px;
   background: var(--d-panel); color: var(--d-faint); box-shadow: var(--d-shadow);
 }
-.dash-command:focus-within { border-color: var(--d-faint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-accent) 26%, transparent); }
+.dash-command:focus-within {
+  border-color: color-mix(in srgb, var(--d-accent-text) 55%, var(--d-line-strong));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-accent) 18%, transparent);
+}
 .dash-command input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--d-text); font-size: 14px; }
+.dashboard-app .dash-command input:focus-visible { outline: none; }
+.dash-command > svg, .dash-command > kbd { flex: 0 0 auto; }
 .dash-command input::placeholder { color: var(--d-faint); }
 .dash-command > button { border: 0; background: transparent; color: var(--d-muted); font-size: 18px; line-height: 1; cursor: pointer; }
 .dash-quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -254,8 +263,13 @@ a.dash-nav-item:hover { background: color-mix(in srgb, var(--d-rail-active) 65%,
 /* Repositories list */
 .dash-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .dash-search { display: flex; align-items: center; gap: 8px; width: min(440px, 100%); height: 36px; padding: 0 10px; border: 1px solid var(--d-line-strong); border-radius: 8px; background: var(--d-panel); color: var(--d-faint); }
-.dash-search:focus-within { border-color: var(--d-faint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-accent) 22%, transparent); }
+.dash-search:focus-within {
+  border-color: color-mix(in srgb, var(--d-accent-text) 55%, var(--d-line-strong));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-accent) 18%, transparent);
+}
 .dash-search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--d-text); font-size: 13px; }
+.dashboard-app .dash-search input:focus-visible { outline: none; }
+.dash-search > svg, .dash-search > kbd { flex: 0 0 auto; }
 .dash-search input::placeholder { color: var(--d-faint); }
 .dash-search > button { border: 0; background: transparent; color: var(--d-muted); font-size: 18px; line-height: 1; cursor: pointer; }
 .dash-segmented { display: flex; padding: 3px; border: 1px solid var(--d-line); border-radius: 8px; background: var(--d-panel-2); overflow-x: auto; }
