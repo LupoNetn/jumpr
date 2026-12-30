@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -69,9 +70,13 @@ func (h *handler) callbackHandler(c *gin.Context) {
 
 	userID := auth.UserIDFromContext(c)
 	if _, err := h.service.CompleteInstallation(c.Request.Context(), userID, installationID); err != nil {
+		if errors.Is(err, ErrInstallationNotOwned) || errors.Is(err, ErrOrganizationUnsupported) {
+			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to save github app installation"})
 		return
 	}
 
-	c.Redirect(http.StatusFound, h.config.FrontendURL)
+	c.Redirect(http.StatusFound, frontendRedirectURL(h.config.FrontendURL))
 }

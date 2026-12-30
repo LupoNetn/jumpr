@@ -10,23 +10,23 @@ import (
 )
 
 type Config struct {
-	AppEnv                   string
-	Port                     string
-	DatabaseURL              string
-	JWTAccessSecret          string
-	JWTRefreshSecret         string
-	GithubClientID           string
-	GithubClientSecret       string
-	GithubRedirectURI        string
-	GithubAppID              string
-	GithubAppSlug            string
-	GithubAppClientID        string
-	GithubAppClientSecret    string
-	GithubAppPrivateKeyPath  string
-	GithubAppPrivateKey      string
-	GithubAppWebhookSecret   string
-	FrontendURL              string
-	CORSOrigins              []string
+	AppEnv                  string
+	Port                    string
+	DatabaseURL             string
+	JWTAccessSecret         string
+	JWTRefreshSecret        string
+	GithubClientID          string
+	GithubClientSecret      string
+	GithubRedirectURI       string
+	GithubAppID             string
+	GithubAppSlug           string
+	GithubAppClientID       string
+	GithubAppClientSecret   string
+	GithubAppPrivateKeyPath string
+	GithubAppPrivateKey     string
+	GithubAppWebhookSecret  string
+	FrontendURL             string
+	CORSOrigins             []string
 }
 
 func (c *Config) IsProduction() bool {
@@ -52,6 +52,10 @@ func LoadEnv() (*Config, error) {
 		GithubAppID:             strings.TrimSpace(os.Getenv("GITHUB_APP_ID")),
 		GithubAppSlug:           strings.TrimSpace(os.Getenv("GITHUB_APP_SLUG")),
 		GithubAppPrivateKeyPath: strings.TrimSpace(os.Getenv("GITHUB_APP_PRIVATE_KEY_PATH")),
+		GithubAppClientID:       strings.TrimSpace(os.Getenv("GITHUB_APP_CLIENT_ID")),
+		GithubAppClientSecret:   strings.TrimSpace(os.Getenv("GITHUB_APP_CLIENT_SECRET")),
+		GithubAppPrivateKey:     strings.TrimSpace(os.Getenv("GITHUB_APP_PRIVATE_KEY")),
+		GithubAppWebhookSecret:  strings.TrimSpace(os.Getenv("GITHUB_APP_WEBHOOK_SECRET")),
 		FrontendURL:             ExtractEnv("FRONTEND_URL", "http://localhost:3000"),
 		CORSOrigins:             splitCSV(ExtractEnv("CORS_ORIGINS", "http://localhost:3000")),
 	}
@@ -64,10 +68,6 @@ func LoadEnv() (*Config, error) {
 		{"JWT_REFRESH_SECRET", &cfg.JWTRefreshSecret},
 		{"GITHUB_CLIENT_ID", &cfg.GithubClientID},
 		{"GITHUB_CLIENT_SECRET", &cfg.GithubClientSecret},
-		{"GITHUB_APP_CLIENT_ID", &cfg.GithubAppClientID},
-		{"GITHUB_APP_CLIENT_SECRET", &cfg.GithubAppClientSecret},
-		{"GITHUB_APP_PRIVATE_KEY", &cfg.GithubAppPrivateKey},
-		{"GITHUB_APP_WEBHOOK_SECRET", &cfg.GithubAppWebhookSecret},
 	}
 	for _, secret := range secrets {
 		val, err := extractSecret(secret.key, cfg.IsProduction(), secret.key == "JWT_ACCESS_SECRET" || secret.key == "JWT_REFRESH_SECRET")
@@ -75,6 +75,13 @@ func LoadEnv() (*Config, error) {
 			return nil, err
 		}
 		*secret.dst = val
+	}
+
+	// The GitHub App private key may come from a file or an env var; require
+	// one of them in production. App client/webhook secrets are loaded above
+	// but not required until the features using them (webhooks) land.
+	if cfg.IsProduction() && cfg.GithubAppPrivateKey == "" && cfg.GithubAppPrivateKeyPath == "" {
+		return nil, fmt.Errorf("GITHUB_APP_PRIVATE_KEY or GITHUB_APP_PRIVATE_KEY_PATH is required in production")
 	}
 
 	return cfg, nil
