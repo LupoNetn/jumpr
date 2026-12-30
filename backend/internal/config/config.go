@@ -10,16 +10,23 @@ import (
 )
 
 type Config struct {
-	AppEnv             string
-	Port               string
-	DatabaseURL        string
-	JWTAccessSecret    string
-	JWTRefreshSecret   string
-	GithubClientID     string
-	GithubClientSecret string
-	GithubRedirectURI  string
-	FrontendURL        string
-	CORSOrigins        []string
+	AppEnv                   string
+	Port                     string
+	DatabaseURL              string
+	JWTAccessSecret          string
+	JWTRefreshSecret         string
+	GithubClientID           string
+	GithubClientSecret       string
+	GithubRedirectURI        string
+	GithubAppID              string
+	GithubAppSlug            string
+	GithubAppClientID        string
+	GithubAppClientSecret    string
+	GithubAppPrivateKeyPath  string
+	GithubAppPrivateKey      string
+	GithubAppWebhookSecret   string
+	FrontendURL              string
+	CORSOrigins              []string
 }
 
 func (c *Config) IsProduction() bool {
@@ -38,12 +45,15 @@ func LoadEnv() (*Config, error) {
 	}
 
 	cfg := &Config{
-		AppEnv:            ExtractEnv("APP_ENV", "development"),
-		Port:              ExtractEnv("PORT", "6060"),
-		DatabaseURL:       dbURL,
-		GithubRedirectURI: ExtractEnv("GITHUB_REDIRECT_URI", "http://localhost:6060/api/v1/auth/github/callback"),
-		FrontendURL:       ExtractEnv("FRONTEND_URL", "http://localhost:3000"),
-		CORSOrigins:       splitCSV(ExtractEnv("CORS_ORIGINS", "http://localhost:3000")),
+		AppEnv:                  ExtractEnv("APP_ENV", "development"),
+		Port:                    ExtractEnv("PORT", "6060"),
+		DatabaseURL:             dbURL,
+		GithubRedirectURI:       ExtractEnv("GITHUB_REDIRECT_URI", "http://localhost:6060/api/v1/auth/github/callback"),
+		GithubAppID:             strings.TrimSpace(os.Getenv("GITHUB_APP_ID")),
+		GithubAppSlug:           strings.TrimSpace(os.Getenv("GITHUB_APP_SLUG")),
+		GithubAppPrivateKeyPath: strings.TrimSpace(os.Getenv("GITHUB_APP_PRIVATE_KEY_PATH")),
+		FrontendURL:             ExtractEnv("FRONTEND_URL", "http://localhost:3000"),
+		CORSOrigins:             splitCSV(ExtractEnv("CORS_ORIGINS", "http://localhost:3000")),
 	}
 
 	secrets := []struct {
@@ -54,6 +64,10 @@ func LoadEnv() (*Config, error) {
 		{"JWT_REFRESH_SECRET", &cfg.JWTRefreshSecret},
 		{"GITHUB_CLIENT_ID", &cfg.GithubClientID},
 		{"GITHUB_CLIENT_SECRET", &cfg.GithubClientSecret},
+		{"GITHUB_APP_CLIENT_ID", &cfg.GithubAppClientID},
+		{"GITHUB_APP_CLIENT_SECRET", &cfg.GithubAppClientSecret},
+		{"GITHUB_APP_PRIVATE_KEY", &cfg.GithubAppPrivateKey},
+		{"GITHUB_APP_WEBHOOK_SECRET", &cfg.GithubAppWebhookSecret},
 	}
 	for _, secret := range secrets {
 		val, err := extractSecret(secret.key, cfg.IsProduction(), secret.key == "JWT_ACCESS_SECRET" || secret.key == "JWT_REFRESH_SECRET")

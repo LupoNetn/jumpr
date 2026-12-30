@@ -13,6 +13,7 @@ import (
 	"github.com/luponetn/jumpr/internal/auth"
 	"github.com/luponetn/jumpr/internal/config"
 	"github.com/luponetn/jumpr/internal/db/sqlc"
+	"github.com/luponetn/jumpr/internal/githubapp"
 )
 
 type Server struct {
@@ -61,6 +62,10 @@ func (s *Server) SetupRoutes() {
 	authSvc := auth.New(s.queries, s.config)
 	authHandler := auth.NewHandler(authSvc, s.config)
 	auth.NewRouter(api, authHandler).SetupRoutes()
+
+	ghAppSvc := githubapp.New(s.queries, s.config)
+	ghAppHandler := githubapp.NewHandler(ghAppSvc, s.config)
+	githubapp.NewRouter(api, ghAppHandler, authSvc).SetupRoutes()
 }
 
 func (s *Server) Start(ctx context.Context) error {
