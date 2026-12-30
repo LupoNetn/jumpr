@@ -3,6 +3,7 @@
 @import "../styles/base.css";
 @import "../styles/utilities.css";
 @import "../styles/motion.css";
+@import "../styles/dashboard.css";
 
 @theme inline {
   --color-canvas: var(--canvas);

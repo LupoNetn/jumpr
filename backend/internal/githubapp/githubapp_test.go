@@ -2,6 +2,7 @@ package githubapp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -31,11 +32,52 @@ func TestVerifyInstallationOwnership(t *testing.T) {
 	}
 }
 
-type fakeService struct{ err error }
+type fakeService struct {
+	err           error
+	installations []InstallationSummary
+}
 
 func (f fakeService) InstallationURL(state string) (string, error) { return "", nil }
 func (f fakeService) CompleteInstallation(ctx context.Context, userID string, installationID int64) (sqlc.GithubInstallation, error) {
 	return sqlc.GithubInstallation{}, f.err
+}
+
+func (f fakeService) ListInstallations(ctx context.Context, userID string) ([]InstallationSummary, error) {
+	return f.installations, f.err
+}
+
+func TestListInstallationsReturnsDashboardSafeFields(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewHandler(fakeService{installations: []InstallationSummary{{
+		ID:           "11111111-1111-4111-8111-111111111111",
+		AccountLogin: "LupoNetn",
+		AccountType:  "User",
+	}}}, &config.Config{})
+	r := gin.New()
+	r.GET("/installations", h.listInstallationsHandler)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/installations", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	installations, ok := body["installations"].([]any)
+	if !ok || len(installations) != 1 {
+		t.Fatalf("unexpected body %s", rec.Body.String())
+	}
+	first := installations[0].(map[string]any)
+	if first["account_login"] != "LupoNetn" {
+		t.Fatalf("unexpected installation %v", first)
+	}
+	if _, leaked := first["installation_id"]; leaked {
+		t.Fatal("numeric installation_id must stay backend-only")
+	}
+	if _, leaked := first["account_id"]; leaked {
+		t.Fatal("numeric account_id must stay backend-only")
+	}
 }
 
 func callbackRequest(t *testing.T, svc Service, cookieState, query string) *httptest.ResponseRecorder {
