@@ -7,15 +7,15 @@ const nextSteps = [
   "Deploy it and watch the logs",
 ] as const;
 
-export function ProjectsPanel({ connected }: { connected: boolean }) {
+export function ProjectsPanel({ connected, onOpenRepositories }: { connected: boolean; onOpenRepositories?: () => void }) {
   return (
-    <section id="projects" aria-labelledby="projects-title" className="scroll-mt-36">
+    <section aria-labelledby="projects-title">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Projects</p>
           <h2
             id="projects-title"
-            className="mt-3 text-3xl font-bold tracking-[-0.04em] sm:text-4xl"
+            className="mt-3 text-4xl font-bold tracking-[-0.05em] sm:text-5xl"
           >
             Your projects
           </h2>
@@ -43,10 +43,9 @@ export function ProjectsPanel({ connected }: { connected: boolean }) {
                 : "Connect GitHub first. Once your repositories are available, this is where your first project will live."}
             </p>
             {!connected ? (
-              <a href={site.githubInstallUrl} className="primary-button mt-6">
-                Connect GitHub
-                <ArrowIcon />
-              </a>
+              <a href={site.githubInstallUrl} className="primary-button mt-6">Connect GitHub <ArrowIcon /></a>
+            ) : onOpenRepositories ? (
+              <button type="button" onClick={onOpenRepositories} className="primary-button mt-6">Choose from your repositories <ArrowIcon /></button>
             ) : null}
           </div>
 

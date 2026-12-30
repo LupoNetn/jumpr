@@ -26,5 +26,6 @@ func (r *router) SetupRoutes() {
 		ghGroup.GET("/install", auth.RequireAuth(r.authSvc), r.h.installationHandler)
 		ghGroup.GET("/install/callback", auth.RequireAuth(r.authSvc), r.h.callbackHandler)
 		ghGroup.GET("/installations", auth.RequireAuth(r.authSvc), r.h.listInstallationsHandler)
+		ghGroup.GET("/repos", auth.RequireAuth(r.authSvc), r.h.listRepositoriesHandler)
 	}
 }
