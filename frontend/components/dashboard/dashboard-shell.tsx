@@ -6,9 +6,10 @@ import { DashboardSidebar, DashboardTopbar, type DashboardTab } from "@/componen
 import { ConnectionPanel } from "@/components/dashboard/connection-panel";
 import { DashboardError, DashboardLoading, DashboardSignedOut } from "@/components/dashboard/dashboard-state";
 import { OverviewPanel } from "@/components/dashboard/overview-panel";
-import { ProjectsPanel } from "@/components/dashboard/projects-panel";
+import { ProjectsPanel, type AppsState } from "@/components/dashboard/projects-panel";
+import { CreateAppModal } from "@/components/dashboard/create-app-modal";
 import { RepositoriesPanel, type RepositoriesState } from "@/components/dashboard/repositories-panel";
-import { fetchDashboard, fetchRepositories, logout, type DashboardResult } from "@/lib/dashboard";
+import { fetchApps, fetchDashboard, fetchRepositories, logout, type DashboardResult, type GitHubRepository, type JumprApp } from "@/lib/dashboard";
 
 type ViewState = { status: "loading" } | { status: "error" } | DashboardResult;
 const validTabs: DashboardTab[] = ["overview", "repositories", "projects", "github"];
@@ -30,6 +31,8 @@ function subscribeToHash(onChange: () => void) {
 export function DashboardShell() {
   const [view, setView] = useState<ViewState>({ status: "loading" });
   const [repositories, setRepositories] = useState<RepositoriesState>({ status: "idle" });
+  const [apps, setApps] = useState<AppsState>({ status: "idle" });
+  const [importRepo, setImportRepo] = useState<GitHubRepository | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [repoQuery, setRepoQuery] = useState("");
@@ -37,6 +40,7 @@ export function DashboardShell() {
   const [attempt, setAttempt] = useState(0);
   const activeTab = useSyncExternalStore(subscribeToHash, tabFromHash, () => "overview" as DashboardTab);
   const repoRequest = useRef<AbortController | null>(null);
+  const appsRequest = useRef<AbortController | null>(null);
 
   const loadRepositories = useCallback(async (connected: boolean) => {
     if (!connected) { setRepositories({ status: "ready", repos: [] }); return; }
@@ -57,7 +61,21 @@ export function DashboardShell() {
     }
   }, []);
 
-  const retry = useCallback(() => { setView({ status: "loading" }); setRepositories({ status: "idle" }); setAttempt((v) => v + 1); }, []);
+  const loadApps = useCallback(async () => {
+    appsRequest.current?.abort();
+    const controller = new AbortController();
+    appsRequest.current = controller;
+    setApps((current) => current.status === "ready" ? current : { status: "loading" });
+    try {
+      setApps({ status: "ready", apps: await fetchApps(controller.signal) });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (error instanceof Error && error.message === "signed-out") setView({ status: "signed-out" });
+      else setApps({ status: "error" });
+    }
+  }, []);
+
+  const retry = useCallback(() => { setView({ status: "loading" }); setRepositories({ status: "idle" }); setApps({ status: "idle" }); setAttempt((v) => v + 1); }, []);
   const changeTab = useCallback((tab: DashboardTab) => {
     window.history.pushState(null, "", `#${tab}`);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -95,19 +113,19 @@ export function DashboardShell() {
     fetchDashboard(controller.signal)
       .then((result) => {
         setView(result);
-        if (result.status === "ready") void loadRepositories(result.installations.length > 0);
+        if (result.status === "ready") { void loadRepositories(result.installations.length > 0); void loadApps(); }
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setView({ status: "error" });
       });
     return () => controller.abort();
-  }, [attempt, loadRepositories]);
+  }, [attempt, loadApps, loadRepositories]);
 
   const user = view.status === "ready" ? view.user : null;
   const connected = view.status === "ready" && view.installations.length > 0;
   const handleLogout = async () => {
-    try { await logout(); } finally { setView({ status: "signed-out" }); setRepositories({ status: "idle" }); }
+    try { await logout(); } finally { setView({ status: "signed-out" }); setRepositories({ status: "idle" }); setApps({ status: "idle" }); setImportRepo(null); }
   };
 
   const installations = view.status === "ready" ? view.installations : [];
@@ -115,7 +133,7 @@ export function DashboardShell() {
     <div className="dashboard-app">
       <DashboardSidebar user={user} installations={installations} activeTab={activeTab} sidebarOpen={sidebarOpen} onTabChange={changeTab} onFind={focusCommand} onToggleSidebar={setSidebarOpen} />
       <div className="dash-column">
-        <DashboardTopbar user={user} installations={installations} activeTab={activeTab} refreshing={refreshing} onToggleSidebar={setSidebarOpen} onRefresh={() => void loadRepositories(connected)} onLogout={handleLogout} />
+        <DashboardTopbar user={user} installations={installations} activeTab={activeTab} refreshing={refreshing} onToggleSidebar={setSidebarOpen} onRefresh={() => void loadRepositories(connected)} onImportRepositories={() => changeTab("repositories")} onLogout={handleLogout} />
         <main className="dash-main">
           {view.status === "loading" ? <DashboardLoading /> : null}
           {view.status === "signed-out" ? <DashboardSignedOut /> : null}
@@ -128,14 +146,25 @@ export function DashboardShell() {
                   GitHub connected. Loading the repositories you selected.
                 </div>
               ) : null}
-              {activeTab === "overview" ? <OverviewPanel user={view.user} installations={view.installations} repositories={repositories} query={repoQuery} refreshing={refreshing} onQueryChange={setRepoQuery} onRefresh={() => void loadRepositories(connected)} onOpenRepositories={() => changeTab("repositories")} onOpenProjects={() => changeTab("projects")} onOpenGitHub={() => changeTab("github")} /> : null}
-              {activeTab === "repositories" ? <RepositoriesPanel connected={connected} state={repositories} refreshing={refreshing} query={repoQuery} onQueryChange={setRepoQuery} onRefresh={() => void loadRepositories(connected)} /> : null}
-              {activeTab === "projects" ? <ProjectsPanel connected={connected} onOpenRepositories={() => changeTab("repositories")} /> : null}
+              {activeTab === "overview" ? <OverviewPanel user={view.user} installations={view.installations} repositories={repositories} apps={apps} query={repoQuery} refreshing={refreshing} onQueryChange={setRepoQuery} onRefresh={() => void loadRepositories(connected)} onOpenRepositories={() => changeTab("repositories")} onOpenProjects={() => changeTab("projects")} onOpenGitHub={() => changeTab("github")} onImport={setImportRepo} /> : null}
+              {activeTab === "repositories" ? <RepositoriesPanel connected={connected} state={repositories} refreshing={refreshing} query={repoQuery} onQueryChange={setRepoQuery} onRefresh={() => void loadRepositories(connected)} apps={apps.status === "ready" ? apps.apps : []} onImport={setImportRepo} onOpenProjects={() => changeTab("projects")} /> : null}
+              {activeTab === "projects" ? <ProjectsPanel connected={connected} apps={apps} onOpenRepositories={() => changeTab("repositories")} onRetry={() => void loadApps()} /> : null}
               {activeTab === "github" ? <ConnectionPanel installations={view.installations} repositories={repositories} /> : null}
             </>
           ) : null}
         </main>
-        <footer className="dash-footer">Jumpr shows only what already works. Project creation and deploys come next.</footer>
+        {importRepo ? (
+          <CreateAppModal
+            repo={importRepo}
+            onClose={() => setImportRepo(null)}
+            onCreated={(app: JumprApp) => {
+              setApps((current) => ({ status: "ready", apps: [app, ...(current.status === "ready" ? current.apps.filter((item) => item.id !== app.id) : [])] }));
+              setImportRepo(null);
+              changeTab("projects");
+            }}
+          />
+        ) : null}
+        <footer className="dash-footer">Jumpr shows only what already works. Deploys come next.</footer>
       </div>
     </div>
   );

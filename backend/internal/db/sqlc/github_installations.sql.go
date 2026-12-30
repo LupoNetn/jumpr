@@ -57,6 +57,32 @@ func (q *Queries) GetGitHubInstallationByID(ctx context.Context, id pgtype.UUID)
 	return i, err
 }
 
+const getGitHubInstallationByIDAndUser = `-- name: GetGitHubInstallationByIDAndUser :one
+SELECT id, user_id, installation_id, account_id, account_login, account_type, created_at, updated_at FROM github_installations
+WHERE id = $1 AND user_id = $2
+`
+
+type GetGitHubInstallationByIDAndUserParams struct {
+	ID     pgtype.UUID `json:"id"`
+	UserID pgtype.UUID `json:"user_id"`
+}
+
+func (q *Queries) GetGitHubInstallationByIDAndUser(ctx context.Context, arg GetGitHubInstallationByIDAndUserParams) (GithubInstallation, error) {
+	row := q.db.QueryRow(ctx, getGitHubInstallationByIDAndUser, arg.ID, arg.UserID)
+	var i GithubInstallation
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.InstallationID,
+		&i.AccountID,
+		&i.AccountLogin,
+		&i.AccountType,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getGitHubInstallationByUserAndInstallationID = `-- name: GetGitHubInstallationByUserAndInstallationID :one
 SELECT id, user_id, installation_id, account_id, account_login, account_type, created_at, updated_at FROM github_installations
 WHERE user_id = $1 AND installation_id = $2

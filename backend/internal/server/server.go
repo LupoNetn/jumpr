@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/luponetn/jumpr/internal/apps"
 	"github.com/luponetn/jumpr/internal/auth"
 	"github.com/luponetn/jumpr/internal/config"
 	"github.com/luponetn/jumpr/internal/db/sqlc"
@@ -66,6 +67,9 @@ func (s *Server) SetupRoutes() {
 	ghAppSvc := githubapp.New(s.queries, s.config)
 	ghAppHandler := githubapp.NewHandler(ghAppSvc, s.config)
 	githubapp.NewRouter(api, ghAppHandler, authSvc).SetupRoutes()
+
+	appsSvc := apps.New(s.queries, ghAppSvc)
+	apps.NewRouter(api, apps.NewHandler(appsSvc), authSvc).SetupRoutes()
 }
 
 func (s *Server) Start(ctx context.Context) error {

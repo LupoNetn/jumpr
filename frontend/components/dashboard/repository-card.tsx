@@ -12,7 +12,7 @@ export function relativeDate(value?: string | null) {
   return "just now";
 }
 
-export function RepositoryCard({ repo }: { repo: GitHubRepository }) {
+export function RepositoryCard({ repo, imported, onImport, onOpenProjects }: { repo: GitHubRepository; imported: boolean; onImport: (repo: GitHubRepository) => void; onOpenProjects: () => void }) {
   const pushed = relativeDate(repo.pushed_at ?? repo.updated_at);
   return (
     <li className="dash-repo-card">
@@ -37,6 +37,13 @@ export function RepositoryCard({ repo }: { repo: GitHubRepository }) {
         {repo.language ? <span>{repo.language}</span> : null}
         {pushed ? <span className="dash-repo-card-pushed">pushed {pushed}</span> : null}
       </p>
+      {imported ? (
+        <button type="button" onClick={onOpenProjects} className="dash-button">Imported · Open project</button>
+      ) : (
+        <button type="button" onClick={() => onImport(repo)} disabled={repo.archived || repo.disabled} className="dash-button dash-button-primary">
+          {repo.archived || repo.disabled ? "Unavailable" : "Import repository"}
+        </button>
+      )}
     </li>
   );
 }

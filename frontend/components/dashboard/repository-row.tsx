@@ -2,7 +2,7 @@ import { ArrowUpRightIcon, LockIcon, RepoIcon } from "@/components/brand/icons";
 import { relativeDate } from "@/components/dashboard/repository-card";
 import type { GitHubRepository } from "@/lib/dashboard";
 
-export function RepositoryRow({ repo }: { repo: GitHubRepository }) {
+export function RepositoryRow({ repo, imported, onImport, onOpenProjects }: { repo: GitHubRepository; imported: boolean; onImport: (repo: GitHubRepository) => void; onOpenProjects: () => void }) {
   const pushed = relativeDate(repo.pushed_at ?? repo.updated_at);
   return (
     <li className="dash-repo-row">
@@ -25,8 +25,13 @@ export function RepositoryRow({ repo }: { repo: GitHubRepository }) {
       </div>
       <div className="dash-repo-actions">
         <a href={repo.html_url} target="_blank" rel="noreferrer" className="dash-button dash-button-ghost">GitHub <ArrowUpRightIcon className="h-3.5 w-3.5" /></a>
-        <button type="button" disabled aria-describedby={`create-next-${repo.github_repo_id}`} className="dash-button dash-button-disabled">Create app next</button>
-        <span id={`create-next-${repo.github_repo_id}`} className="sr-only">Project creation is the next step and is not available yet.</span>
+        {imported ? (
+          <button type="button" onClick={onOpenProjects} className="dash-button">Imported · Open project</button>
+        ) : (
+          <button type="button" onClick={() => onImport(repo)} disabled={repo.archived || repo.disabled} className="dash-button dash-button-primary">
+            {repo.archived || repo.disabled ? "Unavailable" : "Import"}
+          </button>
+        )}
       </div>
     </li>
   );

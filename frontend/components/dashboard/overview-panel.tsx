@@ -3,13 +3,16 @@
 import { ArrowIcon, FolderIcon, GithubIcon, PlusIcon, RefreshIcon, SearchIcon } from "@/components/brand/icons";
 import type { RepositoriesState } from "@/components/dashboard/repositories-panel";
 import { RepositoryCard } from "@/components/dashboard/repository-card";
-import type { DashboardUser, GitHubInstallation } from "@/lib/dashboard";
+import type { DashboardUser, GitHubInstallation, GitHubRepository } from "@/lib/dashboard";
+import type { AppsState } from "@/components/dashboard/projects-panel";
+import { ProjectCard } from "@/components/dashboard/project-card";
 import { site } from "@/lib/site";
 
 type Props = {
   user: DashboardUser;
   installations: GitHubInstallation[];
   repositories: RepositoriesState;
+  apps: AppsState;
   query: string;
   refreshing: boolean;
   onQueryChange: (query: string) => void;
@@ -17,9 +20,10 @@ type Props = {
   onOpenRepositories: () => void;
   onOpenProjects: () => void;
   onOpenGitHub: () => void;
+  onImport: (repo: GitHubRepository) => void;
 };
 
-export function OverviewPanel({ user, installations, repositories, query, refreshing, onQueryChange, onRefresh, onOpenRepositories, onOpenProjects, onOpenGitHub }: Props) {
+export function OverviewPanel({ user, installations, repositories, apps, query, refreshing, onQueryChange, onRefresh, onOpenRepositories, onOpenProjects, onOpenGitHub, onImport }: Props) {
   const connected = installations.length > 0;
   const repos = repositories.status === "ready" ? repositories.repos : [];
   const needle = query.trim().toLowerCase();
@@ -27,6 +31,7 @@ export function OverviewPanel({ user, installations, repositories, query, refres
     ? repos.filter((repo) => [repo.full_name, repo.description ?? "", repo.language ?? ""].join(" ").toLowerCase().includes(needle))
     : repos;
   const recent = visible.slice(0, 6);
+  const readyApps = apps.status === "ready" ? apps.apps : [];
 
   return (
     <section aria-labelledby="overview-title">
@@ -35,7 +40,7 @@ export function OverviewPanel({ user, installations, repositories, query, refres
         <p>
           Signed in as @{user.github_login}.{" "}
           {connected
-            ? "These are the repositories you selected on GitHub. Pick one when project creation lands."
+            ? "These are the repositories you selected on GitHub. Import one to create an app."
             : "Choose the repositories Jumpr may deploy. Nothing else is shared."}
         </p>
         <form
@@ -57,10 +62,9 @@ export function OverviewPanel({ user, installations, repositories, query, refres
           <kbd>⌘K</kbd>
         </form>
         <div className="dash-quick-actions" aria-label="Quick actions">
-          <button type="button" disabled className="dash-pill is-disabled" aria-describedby="quick-import-next" title="Project creation is the next step">
+          <button type="button" onClick={onOpenRepositories} disabled={!connected} className={`dash-pill ${connected ? "" : "is-disabled"}`}>
             <PlusIcon className="h-3.5 w-3.5" />Import from GitHub
           </button>
-          <span id="quick-import-next" className="sr-only">Importing arrives with project creation, the next step.</span>
           <a href={site.githubInstallUrl} className="dash-pill">
             <GithubIcon className="h-3.5 w-3.5" />{connected ? "Manage access" : "Connect GitHub"}
           </a>
@@ -100,7 +104,7 @@ export function OverviewPanel({ user, installations, repositories, query, refres
             </div>
           ) : recent.length ? (
             <ul className="dash-card-grid">
-              {recent.map((repo) => <RepositoryCard key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} />)}
+              {recent.map((repo) => <RepositoryCard key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} imported={readyApps.some((app) => app.github_repo_id === repo.github_repo_id)} onImport={onImport} onOpenProjects={onOpenProjects} />)}
             </ul>
           ) : (
             <div className="dash-empty">
@@ -120,14 +124,22 @@ export function OverviewPanel({ user, installations, repositories, query, refres
           <div className="dash-section-head">
             <div>
               <h2>Projects</h2>
-              <p>Apps created from these repositories will live here.</p>
+              <p>Apps created from these repositories live here.</p>
             </div>
           </div>
-          <div className="dash-empty dash-empty-compact">
-            <h3>No projects yet</h3>
-            <p>Project creation is the next piece being built. Your repositories above are already real and ready.</p>
-            <button type="button" onClick={onOpenProjects} className="dash-inline-link">See what comes next <ArrowIcon className="h-3 w-3" /></button>
-          </div>
+          {apps.status === "loading" || apps.status === "idle" ? (
+            <div aria-label="Loading projects" className="dash-card-grid"><div className="dashboard-skeleton dash-skeleton-card" /><div className="dashboard-skeleton dash-skeleton-card" /></div>
+          ) : apps.status === "error" ? (
+            <div role="alert" className="dash-empty dash-empty-compact"><h3>Projects could not be loaded</h3><p>Open Projects to try again.</p><button type="button" onClick={onOpenProjects} className="dash-button">Open projects</button></div>
+          ) : readyApps.length ? (
+            <ul className="dash-card-grid">{readyApps.slice(0, 4).map((app) => <ProjectCard key={app.id} app={app} />)}</ul>
+          ) : (
+            <div className="dash-empty dash-empty-compact">
+              <h3>No projects yet</h3>
+              <p>Import a repository above to create your first app.</p>
+              <button type="button" onClick={onOpenRepositories} className="dash-inline-link">Choose a repository <ArrowIcon className="h-3 w-3" /></button>
+            </div>
+          )}
         </div>
 
         <aside className="dash-overview-rail" aria-label="Workspace status">
@@ -143,7 +155,7 @@ export function OverviewPanel({ user, installations, repositories, query, refres
                 <dt>Repositories</dt>
                 <dd>{repositories.status === "ready" ? `${repos.length} accessible` : repositories.status === "error" ? "Unavailable" : "Loading…"}</dd>
               </div>
-              <div><dt>Projects</dt><dd>0 · creation next</dd></div>
+              <div><dt>Projects</dt><dd>{apps.status === "ready" ? `${readyApps.length} created` : apps.status === "error" ? "Unavailable" : "Loading…"}</dd></div>
             </dl>
             <div className="dash-rail-actions">
               <a href={site.githubInstallUrl} className="dash-button">{connected ? "Manage access" : "Connect GitHub"}</a>
@@ -153,8 +165,8 @@ export function OverviewPanel({ user, installations, repositories, query, refres
 
           <div className="dash-panel dash-next-card">
             <p className="dash-kicker">Next step</p>
-            <h2>{connected ? "Pick a repository" : "Connect GitHub"}</h2>
-            <p>{connected ? "Project creation turns one of these repositories into a deployable app." : "GitHub will ask which repositories Jumpr may access."}</p>
+            <h2>{connected ? readyApps.length ? "Deploy is next" : "Pick a repository" : "Connect GitHub"}</h2>
+            <p>{connected ? readyApps.length ? "Your app is created. The deploy loop is the next piece being built." : "Importing verifies the repo with GitHub, then creates the app." : "GitHub will ask which repositories Jumpr may access."}</p>
             {connected ? (
               <button type="button" onClick={onOpenRepositories} className="dash-button dash-button-primary">Open repositories <ArrowIcon className="h-3.5 w-3.5" /></button>
             ) : (

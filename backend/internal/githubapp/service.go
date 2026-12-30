@@ -21,6 +21,7 @@ type Service interface {
 	CompleteInstallation(ctx context.Context, userID string, installationID int64) (sqlc.GithubInstallation, error)
 	ListInstallations(ctx context.Context, userID string) ([]InstallationSummary, error)
 	ListRepositories(ctx context.Context, userID string) ([]RepositorySummary, error)
+	VerifyInstallationRepository(ctx context.Context, installation sqlc.GithubInstallation, githubRepoID int64) (RepositorySummary, error)
 }
 
 type service struct {
@@ -168,4 +169,31 @@ func (s *service) ListRepositories(ctx context.Context, userID string) ([]Reposi
 	}
 	sortRepositories(repos)
 	return repos, nil
+}
+
+// VerifyInstallationRepository proves one repository is selected for an
+// installation the caller has already loaded owner-scoped. The numeric
+// installation ID and temporary token never leave this package.
+func (s *service) VerifyInstallationRepository(ctx context.Context, installation sqlc.GithubInstallation, githubRepoID int64) (RepositorySummary, error) {
+	if githubRepoID <= 0 {
+		return RepositorySummary{}, ErrRepositoryNotAccessible
+	}
+	appJWT, err := s.signAppJWT()
+	if err != nil {
+		return RepositorySummary{}, fmt.Errorf("%w: sign app jwt", ErrGitHubUnavailable)
+	}
+	token, err := s.createInstallationToken(ctx, appJWT, installation.InstallationID)
+	if err != nil {
+		return RepositorySummary{}, err
+	}
+	repos, err := s.listInstallationRepositories(ctx, installation, token)
+	if err != nil {
+		return RepositorySummary{}, err
+	}
+	for _, repo := range repos {
+		if repo.GitHubRepoID == githubRepoID {
+			return repo, nil
+		}
+	}
+	return RepositorySummary{}, ErrRepositoryNotAccessible
 }
