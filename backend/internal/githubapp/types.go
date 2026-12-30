@@ -9,6 +9,7 @@ var (
 	ErrInstallationNotOwned    = errors.New("github app installation does not belong to the logged-in user")
 	ErrOrganizationUnsupported = errors.New("organization installations are not supported yet")
 	ErrGitHubUnavailable       = errors.New("github is unavailable")
+	ErrRepositoryNotAccessible = errors.New("repository is not accessible through this github installation")
 )
 
 type githubAccount struct {

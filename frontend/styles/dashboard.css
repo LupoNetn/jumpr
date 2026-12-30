@@ -369,3 +369,49 @@ a.dash-nav-item:hover { background: color-mix(in srgb, var(--d-rail-active) 65%,
   .dashboard-skeleton::after, .dash-spin { animation: none; }
   .dash-sidebar { transition: none; }
 }
+
+/* Create app modal: same panel/button language as the dashboard */
+.dash-modal-backdrop {
+  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+  padding: 20px; background: rgba(10,10,12,.52); backdrop-filter: blur(3px);
+}
+.dash-modal {
+  width: min(560px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto;
+  border: 1px solid var(--d-line-strong); border-radius: 14px;
+  background: var(--d-panel); color: var(--d-text); box-shadow: 0 24px 64px -24px rgba(0,0,0,.45);
+}
+.dash-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px 16px; border-bottom: 1px solid var(--d-line); }
+.dash-modal-head h2 { margin-top: 3px; font-size: 20px; font-weight: 720; letter-spacing: -.03em; }
+.dash-modal-repo { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 7px; color: var(--d-muted); font-size: 13px; }
+.dash-modal-form { display: grid; gap: 15px; padding: 20px 22px 22px; }
+.dash-field { display: grid; gap: 6px; min-width: 0; }
+.dash-field > span { font-size: 12.5px; font-weight: 700; }
+.dash-field small { color: var(--d-muted); font-size: 12px; line-height: 1.45; }
+.dash-field input {
+  width: 100%; min-width: 0; height: 38px; padding: 0 11px;
+  border: 1px solid var(--d-line-strong); border-radius: 8px;
+  background: var(--d-panel); color: var(--d-text); font-size: 13.5px;
+}
+.dash-field input::placeholder { color: var(--d-faint); }
+.dash-field input:focus {
+  border-color: color-mix(in srgb, var(--d-accent-text) 55%, var(--d-line-strong));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-accent) 18%, transparent);
+  outline: none;
+}
+.dashboard-app .dash-field input:focus-visible { outline: none; }
+.dash-mono-input { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 12.5px !important; }
+.dash-field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dash-form-error {
+  padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--d-warn) 45%, var(--d-line));
+  border-radius: 9px; background: color-mix(in srgb, var(--d-warn) 8%, var(--d-panel));
+  color: var(--d-warn); font-size: 13px; font-weight: 600; line-height: 1.45;
+}
+.dash-modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.dash-repo-card > .dash-button { justify-self: start; }
+@media (max-width: 640px) {
+  .dash-modal-backdrop { align-items: end; padding: 10px; }
+  .dash-modal { max-height: calc(100dvh - 20px); border-radius: 14px; }
+  .dash-modal-head, .dash-modal-form { padding-inline: 18px; }
+  .dash-field-grid { grid-template-columns: minmax(0, 1fr); }
+  .dash-modal-actions .dash-button { flex: 1; }
+}

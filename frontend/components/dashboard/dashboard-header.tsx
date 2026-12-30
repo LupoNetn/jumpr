@@ -37,6 +37,7 @@ type Props = {
   onFind: () => void;
   onToggleSidebar: (open: boolean) => void;
   onRefresh: () => void;
+  onImportRepositories: () => void;
   onLogout: () => void;
 };
 
@@ -50,7 +51,7 @@ function Avatar({ user, className = "dash-avatar" }: { user: DashboardUser; clas
   return <span className={`${className} dash-avatar-fallback`}>{name.slice(0, 1).toUpperCase()}</span>;
 }
 
-export function DashboardSidebar({ user, installations, activeTab, sidebarOpen, onTabChange, onFind, onToggleSidebar }: Omit<Props, "refreshing" | "onRefresh" | "onLogout">) {
+export function DashboardSidebar({ user, installations, activeTab, sidebarOpen, onTabChange, onFind, onToggleSidebar }: Omit<Props, "refreshing" | "onRefresh" | "onImportRepositories" | "onLogout">) {
   const connected = installations.length > 0;
   const navItem = (tab: (typeof dashboardTabs)[number]) => {
     const Icon = icons[tab.id];
@@ -102,7 +103,7 @@ export function DashboardSidebar({ user, installations, activeTab, sidebarOpen, 
           {dashboardTabs.slice(3).map(navItem)}
           <p className="dash-nav-label dash-nav-label-spaced">Coming next</p>
           {comingNext.map(({ label, Icon }) => (
-            <span key={label} className="dash-nav-item is-disabled" aria-disabled="true" title={`${label} arrives with project creation and deploys`}>
+            <span key={label} className="dash-nav-item is-disabled" aria-disabled="true" title={`${label} arrives with the deploy loop`}>
               <Icon className="h-4 w-4" />
               <span className="dash-nav-item-label">{label}</span>
               <span className="dash-next-pill"><LockIcon className="h-3 w-3" />Next</span>
@@ -120,7 +121,7 @@ export function DashboardSidebar({ user, installations, activeTab, sidebarOpen, 
   );
 }
 
-export function DashboardTopbar({ user, installations, activeTab, refreshing, onToggleSidebar, onRefresh, onLogout }: Pick<Props, "user" | "installations" | "activeTab" | "refreshing" | "onToggleSidebar" | "onRefresh" | "onLogout">) {
+export function DashboardTopbar({ user, installations, activeTab, refreshing, onToggleSidebar, onRefresh, onImportRepositories, onLogout }: Pick<Props, "user" | "installations" | "activeTab" | "refreshing" | "onToggleSidebar" | "onRefresh" | "onImportRepositories" | "onLogout">) {
   const label = dashboardTabs.find((tab) => tab.id === activeTab)?.label ?? "Overview";
   const connected = installations.length > 0;
   return (
@@ -146,14 +147,13 @@ export function DashboardTopbar({ user, installations, activeTab, refreshing, on
         <ThemeToggle className="dash-icon-button" />
         {user ? (
           connected ? (
-            <button type="button" disabled className="dash-button dash-button-primary dash-button-disabled-primary" aria-describedby="import-next" title="Project creation is the next step">
+            <button type="button" onClick={onImportRepositories} className="dash-button dash-button-primary">
               <PlusIcon className="h-3.5 w-3.5" />Import repository
             </button>
           ) : (
             <a href={site.githubInstallUrl} className="dash-button dash-button-primary"><GithubIcon className="h-4 w-4" />Connect GitHub</a>
           )
         ) : <Link href="/login" className="dash-button dash-button-primary">Log in</Link>}
-        {user && connected ? <span id="import-next" className="sr-only">Importing a repository arrives with project creation, the next step.</span> : null}
         {user ? (<>
           <span className="dash-user-chip"><Avatar user={user} className="dash-avatar dash-avatar-small" /><span>{user.github_login}</span></span>
           <button type="button" onClick={onLogout} className="dash-text-button">Log out</button>

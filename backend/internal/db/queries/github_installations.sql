@@ -15,6 +15,10 @@ RETURNING *;
 SELECT * FROM github_installations
 WHERE id = $1;
 
+-- name: GetGitHubInstallationByIDAndUser :one
+SELECT * FROM github_installations
+WHERE id = $1 AND user_id = $2;
+
 -- name: GetGitHubInstallationByUserAndInstallationID :one
 SELECT * FROM github_installations
 WHERE user_id = $1 AND installation_id = $2;

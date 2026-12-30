@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GithubIcon, RefreshIcon, SearchIcon } from "@/components/brand/icons";
 import { RepositoryRow } from "@/components/dashboard/repository-row";
-import type { GitHubRepository } from "@/lib/dashboard";
+import type { GitHubRepository, JumprApp } from "@/lib/dashboard";
 import { site } from "@/lib/site";
 
 export type RepositoriesState =
@@ -18,9 +18,12 @@ type Props = {
   query: string;
   onQueryChange: (query: string) => void;
   onRefresh: () => void;
+  apps: JumprApp[];
+  onImport: (repo: GitHubRepository) => void;
+  onOpenProjects: () => void;
 };
 
-export function RepositoriesPanel({ connected, state, refreshing, query, onQueryChange, onRefresh }: Props) {
+export function RepositoriesPanel({ connected, state, refreshing, query, onQueryChange, onRefresh, apps, onImport, onOpenProjects }: Props) {
   const [account, setAccount] = useState("all");
   const searchRef = useRef<HTMLInputElement>(null);
   const repos = useMemo(() => state.status === "ready" ? state.repos : [], [state]);
@@ -89,11 +92,11 @@ export function RepositoriesPanel({ connected, state, refreshing, query, onQuery
             <p aria-live="polite" className="dash-count">{visible.length} of {repos.length}</p>
           </div>
           {visible.length ? (
-            <ul className="dash-repo-list">{visible.map((repo) => <RepositoryRow key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} />)}</ul>
+            <ul className="dash-repo-list">{visible.map((repo) => <RepositoryRow key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} imported={apps.some((app) => app.github_repo_id === repo.github_repo_id)} onImport={onImport} onOpenProjects={onOpenProjects} />)}</ul>
           ) : (
             <div className="dash-empty"><h2>No repositories match</h2><p>Try a different search or account.</p><button type="button" onClick={() => { onQueryChange(""); setAccount("all"); }} className="dash-button">Clear filters</button></div>
           )}
-          <p className="dash-footnote">Project creation is next. “Create app next” stays disabled until that flow is real.</p>
+          <p className="dash-footnote">Import verifies the repository against your GitHub installation again before creating the app.</p>
         </>
       )}
     </section>

@@ -94,3 +94,86 @@ export async function logout() {
     headers: { Accept: "application/json" },
   });
 }
+
+export type JumprApp = {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  git_branch: string;
+  root_dir: string;
+  build_command: string;
+  start_command: string;
+  health_path: string;
+  github_installation_id?: string | null;
+  github_repo_id?: number | null;
+  github_full_name?: string | null;
+  live_deployment_id?: string | null;
+  live_port?: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CreateAppInput = {
+  github_installation_id: string;
+  github_repo_id: number;
+  name: string;
+  git_branch: string;
+  root_dir: string;
+  build_command: string;
+  start_command: string;
+  health_path: string;
+};
+
+export async function fetchApps(signal: AbortSignal): Promise<JumprApp[]> {
+  const response = await getJson("/api/v1/apps", signal);
+  if (response.status === 401) throw new Error("signed-out");
+  if (!response.ok) throw new Error("Could not load your projects.");
+  const body = (await response.json()) as { apps?: JumprApp[] };
+  return body.apps ?? [];
+}
+
+export async function createApp(input: CreateAppInput): Promise<JumprApp> {
+  const response = await fetch(`${site.apiBaseUrl}/api/v1/apps`, {
+    method: "POST",
+    credentials: "include",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const body = (await response.json().catch(() => ({}))) as {
+    app?: JumprApp;
+    error?: string;
+  };
+  if (!response.ok || !body.app) {
+    const fallback =
+      response.status === 409
+        ? "An app already exists for this repository."
+        : response.status === 403
+          ? "This repository is not accessible through the selected GitHub installation."
+          : response.status === 422
+            ? "Archived or disabled repositories cannot be imported."
+            : response.status === 502
+              ? "GitHub could not verify this repository. Try again."
+              : "Could not create the app. Check the fields and try again.";
+    throw new Error(body.error || fallback);
+  }
+  return body.app;
+}
+
+const reservedSlugs = new Set([
+  "api", "admin", "www", "dashboard", "auth", "login", "signup", "github",
+  "settings", "projects", "repositories", "deployments",
+]);
+
+export function slugPreview(value: string) {
+  let slug = value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 63)
+    .replace(/-+$/g, "");
+  if (!slug) slug = "app";
+  if (reservedSlugs.has(slug)) slug = `${slug}-app`;
+  return slug;
+}

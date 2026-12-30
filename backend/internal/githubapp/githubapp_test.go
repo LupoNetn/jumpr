@@ -59,6 +59,18 @@ func (f fakeService) ListRepositories(ctx context.Context, userID string) ([]Rep
 	return f.repos, f.err
 }
 
+func (f fakeService) VerifyInstallationRepository(ctx context.Context, installation sqlc.GithubInstallation, githubRepoID int64) (RepositorySummary, error) {
+	if f.err != nil {
+		return RepositorySummary{}, f.err
+	}
+	for _, repo := range f.repos {
+		if repo.GitHubRepoID == githubRepoID {
+			return repo, nil
+		}
+	}
+	return RepositorySummary{}, ErrRepositoryNotAccessible
+}
+
 func TestListInstallationsReturnsDashboardSafeFields(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	h := NewHandler(fakeService{installations: []InstallationSummary{{
