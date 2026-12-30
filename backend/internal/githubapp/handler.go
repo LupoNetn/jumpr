@@ -92,3 +92,19 @@ func (h *handler) callbackHandler(c *gin.Context) {
 
 	c.Redirect(http.StatusFound, frontendRedirectURL(h.config.FrontendURL))
 }
+
+func (h *handler) listRepositoriesHandler(c *gin.Context) {
+	repos, err := h.service.ListRepositories(c.Request.Context(), auth.UserIDFromContext(c))
+	if err != nil {
+		if errors.Is(err, ErrGitHubUnavailable) {
+			c.JSON(http.StatusBadGateway, gin.H{"error": "could not load repositories from github"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load repositories"})
+		return
+	}
+	if repos == nil {
+		repos = []RepositorySummary{}
+	}
+	c.JSON(http.StatusOK, gin.H{"repos": repos})
+}

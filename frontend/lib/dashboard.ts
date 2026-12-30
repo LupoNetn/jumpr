@@ -57,3 +57,40 @@ export async function fetchDashboard(
     installations: body.installations ?? [],
   };
 }
+
+export type GitHubRepository = {
+  github_installation_id: string;
+  account_login: string;
+  account_type: string;
+  github_repo_id: number;
+  name: string;
+  full_name: string;
+  private: boolean;
+  default_branch: string;
+  clone_url: string;
+  html_url: string;
+  language?: string | null;
+  description?: string | null;
+  archived: boolean;
+  disabled: boolean;
+  updated_at?: string | null;
+  pushed_at?: string | null;
+};
+
+export async function fetchRepositories(
+  signal: AbortSignal,
+): Promise<GitHubRepository[]> {
+  const response = await getJson("/api/v1/github/repos", signal);
+  if (response.status === 401) throw new Error("signed-out");
+  if (!response.ok) throw new Error("Could not load repositories from GitHub.");
+  const body = (await response.json()) as { repos?: GitHubRepository[] };
+  return body.repos ?? [];
+}
+
+export async function logout() {
+  await fetch(`${site.apiBaseUrl}/api/v1/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+}

@@ -21,3 +21,13 @@
 @keyframes dashboard-shimmer {
   to { transform: translateX(100%); }
 }
+
+.dashboard-repo { box-shadow: 0 10px 34px rgba(58, 50, 22, 0.08); }
+:root[data-theme="dark"] .dashboard-repo { box-shadow: 0 14px 38px rgba(0, 0, 0, 0.28); }
+.dashboard-repo:hover { transform: translateY(-1px); }
+:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-skeleton::after { animation: none; }
+  .dashboard-repo { transition: none; }
+  .dashboard-repo:hover { transform: none; }
+}

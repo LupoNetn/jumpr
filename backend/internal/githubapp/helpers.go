@@ -1,6 +1,7 @@
 package githubapp
 
 import (
+	"context"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
@@ -11,8 +12,11 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -134,4 +138,95 @@ func (s *service) loadPrivateKey() (*rsa.PrivateKey, error) {
 		return nil, errors.New("github app private key is not an RSA key")
 	}
 	return rsaKey, nil
+}
+
+// githubJSON performs one authenticated GitHub API request and decodes a
+// bounded JSON response. Error messages deliberately exclude response bodies,
+// authorization values, and installation identifiers.
+func (s *service) githubJSON(ctx context.Context, method, path, bearer string, limit int64, out any) error {
+	req, err := http.NewRequestWithContext(ctx, method, s.apiBaseURL+path, nil)
+	if err != nil {
+		return fmt.Errorf("%w: build request", ErrGitHubUnavailable)
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: request failed", ErrGitHubUnavailable)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		return fmt.Errorf("%w: github returned %d", ErrGitHubUnavailable, resp.StatusCode)
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, limit)).Decode(out); err != nil {
+		return fmt.Errorf("%w: decode response", ErrGitHubUnavailable)
+	}
+	return nil
+}
+
+// createInstallationToken exchanges the app JWT for a short-lived token scoped
+// to one installation. The token lives only in memory for this request.
+func (s *service) createInstallationToken(ctx context.Context, appJWT string, installationID int64) (string, error) {
+	var body githubAccessTokenResponse
+	path := fmt.Sprintf("/app/installations/%d/access_tokens", installationID)
+	if err := s.githubJSON(ctx, http.MethodPost, path, appJWT, 64<<10, &body); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(body.Token) == "" {
+		return "", fmt.Errorf("%w: empty installation token", ErrGitHubUnavailable)
+	}
+	return body.Token, nil
+}
+
+func (s *service) listInstallationRepositories(ctx context.Context, inst sqlc.GithubInstallation, token string) ([]RepositorySummary, error) {
+	const perPage = 100
+	const maxPages = 100
+	repos := make([]RepositorySummary, 0)
+	for page := 1; page <= maxPages; page++ {
+		var body githubRepositoriesResponse
+		path := fmt.Sprintf("/installation/repositories?per_page=%d&page=%d", perPage, page)
+		if err := s.githubJSON(ctx, http.MethodGet, path, token, 4<<20, &body); err != nil {
+			return nil, err
+		}
+		for _, repo := range body.Repositories {
+			repos = append(repos, RepositorySummary{
+				GitHubInstallationID: inst.ID.String(),
+				AccountLogin:         inst.AccountLogin,
+				AccountType:          inst.AccountType,
+				GitHubRepoID:         repo.ID,
+				Name:                 repo.Name,
+				FullName:             repo.FullName,
+				Private:              repo.Private,
+				DefaultBranch:        repo.DefaultBranch,
+				CloneURL:             repo.CloneURL,
+				HTMLURL:              repo.HTMLURL,
+				Language:             repo.Language,
+				Description:          repo.Description,
+				Archived:             repo.Archived,
+				Disabled:             repo.Disabled,
+				UpdatedAt:            repo.UpdatedAt,
+				PushedAt:             repo.PushedAt,
+			})
+		}
+		if len(body.Repositories) == 0 || len(repos) >= body.TotalCount || len(body.Repositories) < perPage {
+			return repos, nil
+		}
+	}
+	return nil, fmt.Errorf("%w: repository list is too large", ErrGitHubUnavailable)
+}
+
+func sortRepositories(repos []RepositorySummary) {
+	sort.SliceStable(repos, func(i, j int) bool {
+		a, b := repos[i].PushedAt, repos[j].PushedAt
+		if a != nil && b != nil && !a.Equal(*b) {
+			return a.After(*b)
+		}
+		if (a == nil) != (b == nil) {
+			return a != nil
+		}
+		return strings.ToLower(repos[i].FullName) < strings.ToLower(repos[j].FullName)
+	})
 }

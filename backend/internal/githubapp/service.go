@@ -20,22 +20,28 @@ type Service interface {
 	InstallationURL(state string) (string, error)
 	CompleteInstallation(ctx context.Context, userID string, installationID int64) (sqlc.GithubInstallation, error)
 	ListInstallations(ctx context.Context, userID string) ([]InstallationSummary, error)
+	ListRepositories(ctx context.Context, userID string) ([]RepositorySummary, error)
 }
 
 type service struct {
-	queries    *sqlc.Queries
-	config     *config.Config
-	httpClient *http.Client
-	apiBaseURL string
+	queries             *sqlc.Queries
+	config              *config.Config
+	httpClient          *http.Client
+	apiBaseURL          string
+	installationsByUser func(context.Context, pgtype.UUID) ([]sqlc.GithubInstallation, error)
 }
 
 func New(queries *sqlc.Queries, cfg *config.Config) Service {
-	return &service{
+	s := &service{
 		queries:    queries,
 		config:     cfg,
 		httpClient: &http.Client{Timeout: 15 * time.Second},
 		apiBaseURL: "https://api.github.com",
 	}
+	if queries != nil {
+		s.installationsByUser = queries.ListGitHubInstallationsByUser
+	}
+	return s
 }
 
 func (s *service) InstallationURL(state string) (string, error) {
@@ -57,7 +63,7 @@ func (s *service) ListInstallations(ctx context.Context, userID string) ([]Insta
 	if err != nil {
 		return nil, err
 	}
-	installations, err := s.queries.ListGitHubInstallationsByUser(ctx, uid)
+	installations, err := s.installationsByUser(ctx, uid)
 	if err != nil {
 		return nil, fmt.Errorf("list github installations: %w", err)
 	}
@@ -127,4 +133,39 @@ func (s *service) CompleteInstallation(ctx context.Context, userID string, insta
 		AccountLogin:   inst.Account.Login,
 		AccountType:    inst.Account.Type,
 	})
+}
+
+// ListRepositories returns every repository selected across the user's
+// installations. It fails as a whole if GitHub cannot be reached for any
+// installation, rather than silently returning a partial list.
+func (s *service) ListRepositories(ctx context.Context, userID string) ([]RepositorySummary, error) {
+	uid, err := parseUserID(userID)
+	if err != nil {
+		return nil, err
+	}
+	installations, err := s.installationsByUser(ctx, uid)
+	if err != nil {
+		return nil, fmt.Errorf("list github installations: %w", err)
+	}
+	repos := make([]RepositorySummary, 0)
+	if len(installations) == 0 {
+		return repos, nil
+	}
+	appJWT, err := s.signAppJWT()
+	if err != nil {
+		return nil, fmt.Errorf("%w: sign app jwt", ErrGitHubUnavailable)
+	}
+	for _, inst := range installations {
+		token, err := s.createInstallationToken(ctx, appJWT, inst.InstallationID)
+		if err != nil {
+			return nil, err
+		}
+		installationRepos, err := s.listInstallationRepositories(ctx, inst, token)
+		if err != nil {
+			return nil, err
+		}
+		repos = append(repos, installationRepos...)
+	}
+	sortRepositories(repos)
+	return repos, nil
 }

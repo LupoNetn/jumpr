@@ -6,7 +6,7 @@ export function DashboardLoading() {
     <div aria-label="Loading dashboard" className="grid gap-6">
       <div className="dashboard-skeleton h-10 w-64 rounded-full" />
       <div className="dashboard-skeleton h-72 rounded-[1.75rem]" />
-      <div className="dashboard-skeleton h-64 rounded-[1.75rem]" />
+      <div className="grid gap-4 md:grid-cols-3"><div className="dashboard-skeleton h-36 rounded-3xl" /><div className="dashboard-skeleton h-36 rounded-3xl" /><div className="dashboard-skeleton h-36 rounded-3xl" /></div>
     </div>
   );
 }
