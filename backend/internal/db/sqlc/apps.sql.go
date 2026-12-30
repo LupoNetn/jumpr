@@ -54,66 +54,6 @@ func (q *Queries) ClearAppLivePort(ctx context.Context, arg ClearAppLivePortPara
 const createApp = `-- name: CreateApp :one
 INSERT INTO apps (
     id, owner_id, name, slug, git_url, git_branch, root_dir,
-    build_command, start_command, health_path
-) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-)
-RETURNING id, owner_id, name, slug, git_url, git_branch, root_dir, build_command, start_command, health_path, status, live_deployment_id, live_port, created_at, updated_at, github_installation_id, github_repo_id, github_full_name
-`
-
-type CreateAppParams struct {
-	ID           pgtype.UUID `json:"id"`
-	OwnerID      pgtype.UUID `json:"owner_id"`
-	Name         string      `json:"name"`
-	Slug         string      `json:"slug"`
-	GitUrl       string      `json:"git_url"`
-	GitBranch    string      `json:"git_branch"`
-	RootDir      string      `json:"root_dir"`
-	BuildCommand string      `json:"build_command"`
-	StartCommand string      `json:"start_command"`
-	HealthPath   string      `json:"health_path"`
-}
-
-func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, error) {
-	row := q.db.QueryRow(ctx, createApp,
-		arg.ID,
-		arg.OwnerID,
-		arg.Name,
-		arg.Slug,
-		arg.GitUrl,
-		arg.GitBranch,
-		arg.RootDir,
-		arg.BuildCommand,
-		arg.StartCommand,
-		arg.HealthPath,
-	)
-	var i App
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.Name,
-		&i.Slug,
-		&i.GitUrl,
-		&i.GitBranch,
-		&i.RootDir,
-		&i.BuildCommand,
-		&i.StartCommand,
-		&i.HealthPath,
-		&i.Status,
-		&i.LiveDeploymentID,
-		&i.LivePort,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.GithubInstallationID,
-		&i.GithubRepoID,
-		&i.GithubFullName,
-	)
-	return i, err
-}
-
-const createGitHubApp = `-- name: CreateGitHubApp :one
-INSERT INTO apps (
-    id, owner_id, name, slug, git_url, git_branch, root_dir,
     build_command, start_command, health_path,
     github_installation_id, github_repo_id, github_full_name
 ) VALUES (
@@ -122,7 +62,7 @@ INSERT INTO apps (
 RETURNING id, owner_id, name, slug, git_url, git_branch, root_dir, build_command, start_command, health_path, status, live_deployment_id, live_port, created_at, updated_at, github_installation_id, github_repo_id, github_full_name
 `
 
-type CreateGitHubAppParams struct {
+type CreateAppParams struct {
 	ID                   pgtype.UUID `json:"id"`
 	OwnerID              pgtype.UUID `json:"owner_id"`
 	Name                 string      `json:"name"`
@@ -138,8 +78,8 @@ type CreateGitHubAppParams struct {
 	GithubFullName       *string     `json:"github_full_name"`
 }
 
-func (q *Queries) CreateGitHubApp(ctx context.Context, arg CreateGitHubAppParams) (App, error) {
-	row := q.db.QueryRow(ctx, createGitHubApp,
+func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, error) {
+	row := q.db.QueryRow(ctx, createApp,
 		arg.ID,
 		arg.OwnerID,
 		arg.Name,
@@ -409,19 +349,20 @@ func (q *Queries) SetAppStatus(ctx context.Context, arg SetAppStatusParams) (App
 
 const updateAppGitHubInstallation = `-- name: UpdateAppGitHubInstallation :one
 UPDATE apps
-SET github_installation_id = $2,
+SET github_installation_id = $3,
     updated_at = now()
-WHERE id = $1
+WHERE id = $1 AND owner_id = $2
 RETURNING id, owner_id, name, slug, git_url, git_branch, root_dir, build_command, start_command, health_path, status, live_deployment_id, live_port, created_at, updated_at, github_installation_id, github_repo_id, github_full_name
 `
 
 type UpdateAppGitHubInstallationParams struct {
 	ID                   pgtype.UUID `json:"id"`
+	OwnerID              pgtype.UUID `json:"owner_id"`
 	GithubInstallationID pgtype.UUID `json:"github_installation_id"`
 }
 
 func (q *Queries) UpdateAppGitHubInstallation(ctx context.Context, arg UpdateAppGitHubInstallationParams) (App, error) {
-	row := q.db.QueryRow(ctx, updateAppGitHubInstallation, arg.ID, arg.GithubInstallationID)
+	row := q.db.QueryRow(ctx, updateAppGitHubInstallation, arg.ID, arg.OwnerID, arg.GithubInstallationID)
 	var i App
 	err := row.Scan(
 		&i.ID,
