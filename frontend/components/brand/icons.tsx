@@ -40,3 +40,19 @@ export function LockIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function GridIcon({ className = "h-4 w-4" }: IconProps) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}><rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8"/></svg>;
+}
+export function RepoIcon({ className = "h-4 w-4" }: IconProps) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}><path d="M5 3.5h13.5v17H5z" stroke="currentColor" strokeWidth="1.8"/><path d="M5 17.5h13.5M8.5 7h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
+}
+export function FolderIcon({ className = "h-4 w-4" }: IconProps) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2.5h8A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg>;
+}
+export function RefreshIcon({ className = "h-4 w-4" }: IconProps) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}><path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+export function SearchIcon({ className = "h-4 w-4" }: IconProps) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}><circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.8"/><path d="m16 16 5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
+}
