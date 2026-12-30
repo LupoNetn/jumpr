@@ -196,14 +196,15 @@ func (f fakeAPIService) GetApp(context.Context, string, string) (App, error) {
 	return App{}, f.err
 }
 
-func TestHandlerRejectsUnknownFieldsAndMapsErrors(t *testing.T) {
+func TestHandlerBindsJSONAndMapsErrors(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, tc := range []struct {
 		body string
 		err  error
 		code int
 	}{
-		{`{"github_installation_id":"` + installationID + `","github_repo_id":42,"build_command":"b","start_command":"s","git_url":"https://evil.example/x.git"}`, nil, 400},
+		{`{"github_installation_id":"` + installationID + `","github_repo_id":42,"build_command":"b","start_command":"s","git_url":"https://evil.example/x.git"}`, nil, 201}, // unknown fields are ignored by Gin binding; git_url is never accepted into the request type
+		{`{"github_installation_id":"` + installationID + `","github_repo_id":42}`, nil, 400},
 		{`{"github_installation_id":"` + installationID + `","github_repo_id":42,"build_command":"b","start_command":"s"}`, ErrDuplicateRepository, 409},
 		{`{"github_installation_id":"` + installationID + `","github_repo_id":42,"build_command":"b","start_command":"s"}`, githubapp.ErrRepositoryNotAccessible, 403},
 		{`{"github_installation_id":"` + installationID + `","github_repo_id":42,"build_command":"b","start_command":"s"}`, githubapp.ErrGitHubUnavailable, 502},

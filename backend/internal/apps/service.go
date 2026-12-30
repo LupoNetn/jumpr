@@ -6,9 +6,34 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/luponetn/jumpr/internal/db/sqlc"
 	"github.com/luponetn/jumpr/internal/githubapp"
 )
+
+type Service interface {
+	CreateApp(ctx context.Context, userID string, req CreateAppRequest) (App, error)
+	ListApps(ctx context.Context, userID string) ([]App, error)
+	GetApp(ctx context.Context, userID, appID string) (App, error)
+}
+
+type repositoryVerifier interface {
+	VerifyInstallationRepository(ctx context.Context, installation sqlc.GithubInstallation, githubRepoID int64) (githubapp.RepositorySummary, error)
+}
+
+type store interface {
+	GetGitHubInstallationByIDAndUser(ctx context.Context, arg sqlc.GetGitHubInstallationByIDAndUserParams) (sqlc.GithubInstallation, error)
+	GetAppByOwnerAndGitHubRepoID(ctx context.Context, arg sqlc.GetAppByOwnerAndGitHubRepoIDParams) (sqlc.App, error)
+	CreateApp(ctx context.Context, arg sqlc.CreateAppParams) (sqlc.App, error)
+	ListAppsByOwner(ctx context.Context, ownerID pgtype.UUID) ([]sqlc.App, error)
+	GetAppByIDAndOwner(ctx context.Context, arg sqlc.GetAppByIDAndOwnerParams) (sqlc.App, error)
+}
+
+type service struct {
+	store    store
+	verifier repositoryVerifier
+	newID    func() (pgtype.UUID, error)
+}
 
 func New(queries *sqlc.Queries, verifier repositoryVerifier) Service {
 	return &service{store: queries, verifier: verifier, newID: newUUID}

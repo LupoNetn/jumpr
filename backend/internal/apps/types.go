@@ -1,15 +1,8 @@
 package apps
 
 import (
-	"context"
 	"errors"
 	"time"
-
-	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/luponetn/jumpr/internal/auth"
-	"github.com/luponetn/jumpr/internal/db/sqlc"
-	"github.com/luponetn/jumpr/internal/githubapp"
 )
 
 var (
@@ -22,13 +15,13 @@ var (
 )
 
 type CreateAppRequest struct {
-	GitHubInstallationID string `json:"github_installation_id"`
-	GitHubRepoID         int64  `json:"github_repo_id"`
+	GitHubInstallationID string `json:"github_installation_id" binding:"required"`
+	GitHubRepoID         int64  `json:"github_repo_id" binding:"required,gt=0"`
 	Name                 string `json:"name,omitempty"`
 	GitBranch            string `json:"git_branch,omitempty"`
 	RootDir              string `json:"root_dir,omitempty"`
-	BuildCommand         string `json:"build_command"`
-	StartCommand         string `json:"start_command"`
+	BuildCommand         string `json:"build_command" binding:"required"`
+	StartCommand         string `json:"start_command" binding:"required"`
 	HealthPath           string `json:"health_path,omitempty"`
 }
 
@@ -51,34 +44,6 @@ type App struct {
 	UpdatedAt            time.Time `json:"updated_at"`
 }
 
-type Service interface {
-	CreateApp(ctx context.Context, userID string, req CreateAppRequest) (App, error)
-	ListApps(ctx context.Context, userID string) ([]App, error)
-	GetApp(ctx context.Context, userID, appID string) (App, error)
-}
-
-type repositoryVerifier interface {
-	VerifyInstallationRepository(ctx context.Context, installation sqlc.GithubInstallation, githubRepoID int64) (githubapp.RepositorySummary, error)
-}
-
-type store interface {
-	GetGitHubInstallationByIDAndUser(ctx context.Context, arg sqlc.GetGitHubInstallationByIDAndUserParams) (sqlc.GithubInstallation, error)
-	GetAppByOwnerAndGitHubRepoID(ctx context.Context, arg sqlc.GetAppByOwnerAndGitHubRepoIDParams) (sqlc.App, error)
-	CreateApp(ctx context.Context, arg sqlc.CreateAppParams) (sqlc.App, error)
-	ListAppsByOwner(ctx context.Context, ownerID pgtype.UUID) ([]sqlc.App, error)
-	GetAppByIDAndOwner(ctx context.Context, arg sqlc.GetAppByIDAndOwnerParams) (sqlc.App, error)
-}
-
-type service struct {
-	store    store
-	verifier repositoryVerifier
-	newID    func() (pgtype.UUID, error)
-}
-
-type handler struct{ service Service }
-
-type router struct {
-	rg      *gin.RouterGroup
-	h       *handler
-	authSvc auth.Service
+type getAppURI struct {
+	ID string `uri:"id" binding:"required"`
 }

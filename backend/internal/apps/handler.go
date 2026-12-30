@@ -1,9 +1,7 @@
 package apps
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -11,17 +9,14 @@ import (
 	"github.com/luponetn/jumpr/internal/githubapp"
 )
 
+type handler struct{ service Service }
+
 func NewHandler(service Service) *handler { return &handler{service: service} }
 
 func (h *handler) createAppHandler(c *gin.Context) {
 	var req CreateAppRequest
-	decoder := json.NewDecoder(io.LimitReader(c.Request.Body, 32<<10))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
-		return
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32<<10)
+	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
 		return
 	}
@@ -46,7 +41,12 @@ func (h *handler) listAppsHandler(c *gin.Context) {
 }
 
 func (h *handler) getAppHandler(c *gin.Context) {
-	app, err := h.service.GetApp(c.Request.Context(), auth.UserIDFromContext(c), c.Param("id"))
+	var uri getAppURI
+	if err := c.ShouldBindUri(&uri); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid app id"})
+		return
+	}
+	app, err := h.service.GetApp(c.Request.Context(), auth.UserIDFromContext(c), uri.ID)
 	if err != nil {
 		writeError(c, err)
 		return

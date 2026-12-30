@@ -7,6 +7,11 @@ import (
 	"github.com/luponetn/jumpr/internal/config"
 )
 
+type handler struct {
+	service Service
+	config  *config.Config
+}
+
 func NewHandler(s Service, cfg *config.Config) *handler {
 	return &handler{service: s, config: cfg}
 }
@@ -29,11 +34,16 @@ func (h *handler) loginHandler(c *gin.Context) {
 func (h *handler) callbackHandler(c *gin.Context) {
 	cookieState, _ := c.Cookie(oauthStateCookie)
 	h.setCookie(c, oauthStateCookie, "", -1)
-	if !verifyState(cookieState, c.Query("state")) {
+	var query githubCallbackQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid oauth callback"})
+		return
+	}
+	if !verifyState(cookieState, query.State) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid oauth state"})
 		return
 	}
-	code := c.Query("code")
+	code := query.Code
 	if code == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "missing oauth code"})
 		return

@@ -1,14 +1,6 @@
 package auth
 
-import (
-	"context"
-	"net/http"
-	"time"
-
-	"github.com/gin-gonic/gin"
-	"github.com/luponetn/jumpr/internal/config"
-	"github.com/luponetn/jumpr/internal/db/sqlc"
-)
+import "time"
 
 const (
 	oauthStateCookie   = "oauth_state"
@@ -21,14 +13,9 @@ const (
 	refreshTokenTTL = 7 * 24 * time.Hour
 )
 
-type handler struct {
-	service Service
-	config  *config.Config
-}
-
-type router struct {
-	rg *gin.RouterGroup
-	h  *handler
+type githubCallbackQuery struct {
+	Code  string `form:"code"`
+	State string `form:"state"`
 }
 
 type Tokens struct {
@@ -42,23 +29,6 @@ type Claims struct {
 	Type        string `json:"type"`
 	IssuedAt    int64  `json:"iat"`
 	ExpiresAt   int64  `json:"exp"`
-}
-
-type Service interface {
-	GithubLoginURL(state string) (string, error)
-	CompleteGithubLogin(ctx context.Context, code string) (Tokens, sqlc.User, error)
-	RefreshSession(ctx context.Context, refreshToken string) (Tokens, sqlc.User, error)
-	ParseAccessToken(token string) (Claims, error)
-	GetUserByID(ctx context.Context, id string) (sqlc.User, error)
-}
-
-type service struct {
-	queries    *sqlc.Queries
-	config     *config.Config
-	httpClient *http.Client
-	// Overridable in tests.
-	githubTokenURL string
-	githubAPIURL   string
 }
 
 type githubTokenResponse struct {
