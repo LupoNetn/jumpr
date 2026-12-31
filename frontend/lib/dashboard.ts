@@ -177,3 +177,18 @@ export function slugPreview(value: string) {
   if (reservedSlugs.has(slug)) slug = `${slug}-app`;
   return slug;
 }
+
+export type FetchAppResult =
+  | { status: "ready"; app: JumprApp }
+  | { status: "signed-out" }
+  | { status: "not-found" };
+
+export async function fetchApp(id: string, signal: AbortSignal): Promise<FetchAppResult> {
+  const response = await getJson(`/api/v1/apps/${encodeURIComponent(id)}`, signal);
+  if (response.status === 401) return { status: "signed-out" };
+  if (response.status === 404) return { status: "not-found" };
+  if (!response.ok) throw new Error("Could not load this project.");
+  const body = (await response.json()) as { app?: JumprApp };
+  if (!body.app) throw new Error("Could not load this project.");
+  return { status: "ready", app: body.app };
+}
