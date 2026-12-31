@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { ArrowIcon, GithubIcon } from "@/components/brand/icons";
 import { DashboardSidebar, DashboardTopbar } from "@/components/dashboard/dashboard-header";
 import { DashboardError, DashboardLoading, DashboardSignedOut } from "@/components/dashboard/dashboard-state";
+import { DeployButton, deploymentStatusLabel } from "@/components/project/deployment-ui";
 import { ProjectDeployments, ProjectLogs, ProjectOverview, ProjectSettings, type ProjectTab } from "@/components/project/project-panels";
+import { useProjectDeployments } from "@/components/project/use-project-deployments";
 import { fetchApp, fetchDashboard, logout, type DashboardResult, type JumprApp } from "@/lib/dashboard";
 
 type ViewState =
@@ -90,6 +92,11 @@ export function ProjectShell({ appId }: { appId: string }) {
     try { await logout(); } finally { setView({ status: "signed-out" }); }
   };
 
+  const handleSignedOut = useCallback(() => {
+    setView({ status: "signed-out" });
+  }, []);
+  const deployments = useProjectDeployments(appId, handleSignedOut);
+
   return (
     <div className="dashboard-app">
       <DashboardSidebar
@@ -137,7 +144,11 @@ export function ProjectShell({ appId }: { appId: string }) {
                 <div className="dash-project-title">
                   <div className="dash-project-name-row">
                     <h1 title={app.name}>{app.name}</h1>
-                    <span className="dash-badge">{app.status}</span>
+                    <span className="dash-badge">
+                      {deployments.latest
+                        ? deploymentStatusLabel(deployments.latest.status)
+                        : app.status}
+                    </span>
                   </div>
                   <p>
                     <span className="dash-mono">{app.slug}</span>
@@ -147,9 +158,7 @@ export function ProjectShell({ appId }: { appId: string }) {
                     <span className="dash-mono">{app.git_branch}</span>
                   </p>
                 </div>
-                <button type="button" disabled className="dash-button dash-button-primary dash-button-disabled-primary" title="Deploy engine is the next backend piece">
-                  Deploy — coming next
-                </button>
+                <DeployButton state={deployments} />
               </header>
 
               <nav className="dash-project-tabs" aria-label="Project">
@@ -166,14 +175,20 @@ export function ProjectShell({ appId }: { appId: string }) {
                 ))}
               </nav>
 
-              {activeTab === "overview" ? <ProjectOverview app={app} /> : null}
-              {activeTab === "deployments" ? <ProjectDeployments app={app} /> : null}
-              {activeTab === "logs" ? <ProjectLogs app={app} /> : null}
+              {activeTab === "overview" ? (
+                <ProjectOverview
+                  app={app}
+                  deployments={deployments}
+                  onOpenDeployments={() => changeProjectTab("deployments")}
+                />
+              ) : null}
+              {activeTab === "deployments" ? <ProjectDeployments app={app} deployments={deployments} /> : null}
+              {activeTab === "logs" ? <ProjectLogs app={app} deployments={deployments} /> : null}
               {activeTab === "settings" ? <ProjectSettings app={app} /> : null}
             </>
           ) : null}
         </main>
-        <footer className="dash-footer">Jumpr shows only what already works. Deploys come next.</footer>
+        <footer className="dash-footer">Jumpr shows only what already works — real deployments, real logs.</footer>
       </div>
     </div>
   );

@@ -167,7 +167,7 @@ export function DashboardShell() {
           />
         ) : null}
         {createdApp ? <CreateSuccessModal app={createdApp} onClose={() => { setCreatedApp(null); changeTab("projects"); }} /> : null}
-        <footer className="dash-footer">Jumpr shows only what already works. Deploys come next.</footer>
+        <footer className="dash-footer">Jumpr shows only what already works — real deployments, real logs.</footer>
       </div>
     </div>
   );
