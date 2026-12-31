@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -43,14 +42,13 @@ func (p *runningProcess) stop(grace time.Duration) {
 	if p.cmd == nil || p.cmd.Process == nil {
 		return
 	}
-	pgid := p.cmd.Process.Pid
-	_ = syscall.Kill(-pgid, syscall.SIGTERM)
+	_ = terminateProcess(p.cmd)
 	select {
 	case <-p.done:
 		return
 	case <-time.After(grace):
 	}
-	_ = syscall.Kill(-pgid, syscall.SIGKILL)
+	_ = killProcessTree(p.cmd)
 	<-p.done
 }
 
@@ -118,19 +116,17 @@ func (r *processRegistry) stopAll(grace time.Duration) {
 }
 
 // shellCommand builds an owner-configured command. Build and start commands
-// come from the app owner and run through sh -c with no sandbox yet; that
-// is the documented MVP security boundary (see the PR description).
+// come from the app owner and run through the OS shell (sh -c on Unix,
+// cmd /C on Windows) with no sandbox yet; that is the documented MVP
+// security boundary (see the PR description).
 func shellCommand(ctx context.Context, command, dir string, env []string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	cmd := newShellCommand(ctx, command)
 	cmd.Dir = dir
 	cmd.Env = env
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	// On context cancellation kill the whole group, not just the shell.
+	configureProcessGroup(cmd)
+	// On context cancellation kill the whole tree, not just the shell.
 	cmd.Cancel = func() error {
-		if cmd.Process == nil {
-			return nil
-		}
-		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		return killProcessTree(cmd)
 	}
 	cmd.WaitDelay = 5 * time.Second
 	return cmd
@@ -279,7 +275,7 @@ func waitHealthy(ctx context.Context, proc *runningProcess, healthPath string, t
 // JWT secrets and GitHub credentials, which owner commands must never see.
 func baseEnv() []string {
 	var env []string
-	for _, key := range []string{"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "USER", "SHELL"} {
+	for _, key := range []string{"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "USER", "SHELL", "SystemRoot", "windir", "TEMP", "TMP", "PATHEXT", "ComSpec", "USERPROFILE", "APPDATA", "LOCALAPPDATA"} {
 		if value, ok := os.LookupEnv(key); ok {
 			env = append(env, key+"="+value)
 		}
