@@ -14,6 +14,7 @@ import (
 	"github.com/luponetn/jumpr/internal/auth"
 	"github.com/luponetn/jumpr/internal/config"
 	"github.com/luponetn/jumpr/internal/db/sqlc"
+	"github.com/luponetn/jumpr/internal/deploy"
 	"github.com/luponetn/jumpr/internal/githubapp"
 )
 
@@ -70,6 +71,9 @@ func (s *Server) SetupRoutes() {
 
 	appsSvc := apps.New(s.queries, ghAppSvc)
 	apps.NewRouter(api, apps.NewHandler(appsSvc), authSvc).SetupRoutes()
+
+	deploySvc := deploy.New(s.queries, s.config)
+	deploy.NewRouter(api, deploy.NewHandler(deploySvc, s.config), authSvc).SetupRoutes()
 }
 
 func (s *Server) Start(ctx context.Context) error {
