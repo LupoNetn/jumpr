@@ -20,4 +20,5 @@ func (r *router) SetupRoutes() {
 	group.POST("", r.h.createAppHandler)
 	group.GET("", r.h.listAppsHandler)
 	group.GET("/:id", r.h.getAppHandler)
+	group.PATCH("/:id", r.h.updateAppSettingsHandler)
 }

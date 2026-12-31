@@ -15,6 +15,7 @@ type Service interface {
 	CreateApp(ctx context.Context, userID string, req CreateAppRequest) (App, error)
 	ListApps(ctx context.Context, userID string) ([]App, error)
 	GetApp(ctx context.Context, userID, appID string) (App, error)
+	UpdateAppSettings(ctx context.Context, userID, appID string, req UpdateAppSettingsRequest) (App, error)
 }
 
 type repositoryVerifier interface {
@@ -27,6 +28,7 @@ type store interface {
 	CreateApp(ctx context.Context, arg sqlc.CreateAppParams) (sqlc.App, error)
 	ListAppsByOwner(ctx context.Context, ownerID pgtype.UUID) ([]sqlc.App, error)
 	GetAppByIDAndOwner(ctx context.Context, arg sqlc.GetAppByIDAndOwnerParams) (sqlc.App, error)
+	UpdateAppSettings(ctx context.Context, arg sqlc.UpdateAppSettingsParams) (sqlc.App, error)
 }
 
 type service struct {
@@ -156,6 +158,71 @@ func (s *service) GetApp(ctx context.Context, userID, appID string) (App, error)
 	}
 	if err != nil {
 		return App{}, fmt.Errorf("load app: %w", err)
+	}
+	return appDTO(row), nil
+}
+
+// UpdateAppSettings applies a partial settings update. Changes are saved on
+// the app and take effect on the next deployment; the live version, slug,
+// repository, installation and owner are never touched here.
+func (s *service) UpdateAppSettings(ctx context.Context, userID, appID string, req UpdateAppSettingsRequest) (App, error) {
+	ownerID, err := parseUUID(userID)
+	if err != nil {
+		return App{}, err
+	}
+	id, err := parseUUID(appID)
+	if err != nil {
+		return App{}, ErrAppNotFound
+	}
+	if req.Name == nil && req.GitBranch == nil && req.RootDir == nil &&
+		req.BuildCommand == nil && req.StartCommand == nil && req.HealthPath == nil {
+		return App{}, fmt.Errorf("%w: no settings to update", ErrInvalidInput)
+	}
+
+	current, err := s.store.GetAppByIDAndOwner(ctx, sqlc.GetAppByIDAndOwnerParams{ID: id, OwnerID: ownerID})
+	if isNoRows(err) {
+		return App{}, ErrAppNotFound
+	}
+	if err != nil {
+		return App{}, fmt.Errorf("load app: %w", err)
+	}
+
+	settings := appSettings{
+		name: current.Name, gitBranch: current.GitBranch, rootDir: current.RootDir,
+		buildCommand: current.BuildCommand, startCommand: current.StartCommand, healthPath: current.HealthPath,
+	}
+	if req.Name != nil {
+		settings.name = *req.Name
+	}
+	if req.GitBranch != nil {
+		settings.gitBranch = *req.GitBranch
+	}
+	if req.RootDir != nil {
+		settings.rootDir = *req.RootDir
+	}
+	if req.BuildCommand != nil {
+		settings.buildCommand = *req.BuildCommand
+	}
+	if req.StartCommand != nil {
+		settings.startCommand = *req.StartCommand
+	}
+	if req.HealthPath != nil {
+		settings.healthPath = *req.HealthPath
+	}
+	if err := validateAppSettings(&settings, false); err != nil {
+		return App{}, err
+	}
+
+	row, err := s.store.UpdateAppSettings(ctx, sqlc.UpdateAppSettingsParams{
+		ID: id, OwnerID: ownerID, Name: settings.name, GitBranch: settings.gitBranch,
+		RootDir: settings.rootDir, BuildCommand: settings.buildCommand,
+		StartCommand: settings.startCommand, HealthPath: settings.healthPath,
+	})
+	if isNoRows(err) {
+		return App{}, ErrAppNotFound
+	}
+	if err != nil {
+		return App{}, fmt.Errorf("update app settings: %w", err)
 	}
 	return appDTO(row), nil
 }

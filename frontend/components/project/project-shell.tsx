@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowIcon, GithubIcon } from "@/components/brand/icons";
 import { DashboardSidebar, DashboardTopbar } from "@/components/dashboard/dashboard-header";
 import { DashboardError, DashboardLoading, DashboardSignedOut } from "@/components/dashboard/dashboard-state";
 import { DeployButton, deploymentStatusLabel } from "@/components/project/deployment-ui";
-import { ProjectDeployments, ProjectLogs, ProjectOverview, ProjectSettings, type ProjectTab } from "@/components/project/project-panels";
+import { ProjectDeployments, ProjectLogs, ProjectOverview, type ProjectTab } from "@/components/project/project-panels";
+import { ProjectSettings } from "@/components/project/project-settings";
 import { useProjectDeployments } from "@/components/project/use-project-deployments";
 import { fetchApp, fetchDashboard, logout, type DashboardResult, type JumprApp } from "@/lib/dashboard";
 
@@ -97,6 +98,37 @@ export function ProjectShell({ appId }: { appId: string }) {
   }, []);
   const deployments = useProjectDeployments(appId, handleSignedOut);
 
+  const handleSettingsSaved = useCallback((updated: JumprApp) => {
+    setView((current) =>
+      current.status === "ready" ? { ...current, app: updated } : current,
+    );
+  }, []);
+
+  // Deployments poll while active, but the app object was fetched once, so
+  // its status went stale (for example stuck on "building" after a failed
+  // deployment). Refetch the app whenever the latest deployment changes
+  // state, so header, overview and settings always show the real status.
+  const latestDeploymentKey = deployments.latest
+    ? `${deployments.latest.id}:${deployments.latest.status}`
+    : null;
+  const seenDeploymentKey = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (seenDeploymentKey.current === undefined) {
+      seenDeploymentKey.current = latestDeploymentKey;
+      return;
+    }
+    if (seenDeploymentKey.current === latestDeploymentKey) return;
+    seenDeploymentKey.current = latestDeploymentKey;
+    const controller = new AbortController();
+    fetchApp(appId, controller.signal)
+      .then((result) => {
+        if (result.status === "ready") handleSettingsSaved(result.app);
+        if (result.status === "signed-out") handleSignedOut();
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [appId, latestDeploymentKey, handleSettingsSaved, handleSignedOut]);
+
   return (
     <div className="dashboard-app">
       <DashboardSidebar
@@ -184,7 +216,9 @@ export function ProjectShell({ appId }: { appId: string }) {
               ) : null}
               {activeTab === "deployments" ? <ProjectDeployments app={app} deployments={deployments} /> : null}
               {activeTab === "logs" ? <ProjectLogs app={app} deployments={deployments} /> : null}
-              {activeTab === "settings" ? <ProjectSettings app={app} /> : null}
+              {activeTab === "settings" ? (
+                <ProjectSettings app={app} onSaved={handleSettingsSaved} onSignedOut={handleSignedOut} />
+              ) : null}
             </>
           ) : null}
         </main>

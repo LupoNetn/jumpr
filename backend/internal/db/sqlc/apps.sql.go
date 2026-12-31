@@ -417,3 +417,62 @@ func (q *Queries) UpdateAppGitHubInstallation(ctx context.Context, arg UpdateApp
 	)
 	return i, err
 }
+
+const updateAppSettings = `-- name: UpdateAppSettings :one
+UPDATE apps
+SET name = $3,
+    git_branch = $4,
+    root_dir = $5,
+    build_command = $6,
+    start_command = $7,
+    health_path = $8,
+    updated_at = now()
+WHERE id = $1 AND owner_id = $2
+RETURNING id, owner_id, name, slug, git_url, git_branch, root_dir, build_command, start_command, health_path, status, live_deployment_id, live_port, created_at, updated_at, github_installation_id, github_repo_id, github_full_name
+`
+
+type UpdateAppSettingsParams struct {
+	ID           pgtype.UUID `json:"id"`
+	OwnerID      pgtype.UUID `json:"owner_id"`
+	Name         string      `json:"name"`
+	GitBranch    string      `json:"git_branch"`
+	RootDir      string      `json:"root_dir"`
+	BuildCommand string      `json:"build_command"`
+	StartCommand string      `json:"start_command"`
+	HealthPath   string      `json:"health_path"`
+}
+
+func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (App, error) {
+	row := q.db.QueryRow(ctx, updateAppSettings,
+		arg.ID,
+		arg.OwnerID,
+		arg.Name,
+		arg.GitBranch,
+		arg.RootDir,
+		arg.BuildCommand,
+		arg.StartCommand,
+		arg.HealthPath,
+	)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Name,
+		&i.Slug,
+		&i.GitUrl,
+		&i.GitBranch,
+		&i.RootDir,
+		&i.BuildCommand,
+		&i.StartCommand,
+		&i.HealthPath,
+		&i.Status,
+		&i.LiveDeploymentID,
+		&i.LivePort,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.GithubInstallationID,
+		&i.GithubRepoID,
+		&i.GithubFullName,
+	)
+	return i, err
+}

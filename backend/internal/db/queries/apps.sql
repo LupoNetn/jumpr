@@ -59,3 +59,15 @@ RETURNING *;
 -- name: GetAppByID :one
 SELECT * FROM apps
 WHERE id = $1;
+
+-- name: UpdateAppSettings :one
+UPDATE apps
+SET name = $3,
+    git_branch = $4,
+    root_dir = $5,
+    build_command = $6,
+    start_command = $7,
+    health_path = $8,
+    updated_at = now()
+WHERE id = $1 AND owner_id = $2
+RETURNING *;

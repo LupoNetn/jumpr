@@ -54,6 +54,26 @@ func (h *handler) getAppHandler(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"app": app})
 }
 
+func (h *handler) updateAppSettingsHandler(c *gin.Context) {
+	var uri getAppURI
+	if err := c.ShouldBindUri(&uri); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid app id"})
+		return
+	}
+	var req UpdateAppSettingsRequest
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32<<10)
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+	app, err := h.service.UpdateAppSettings(c.Request.Context(), auth.UserIDFromContext(c), uri.ID, req)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"app": app})
+}
+
 func writeError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidInput):

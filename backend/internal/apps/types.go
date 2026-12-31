@@ -25,6 +25,19 @@ type CreateAppRequest struct {
 	HealthPath           string `json:"health_path,omitempty"`
 }
 
+// UpdateAppSettingsRequest is a partial update: only the fields present in
+// the JSON body change. Slug, repository, installation and owner are not
+// part of this type, so they can never be edited through this endpoint;
+// unknown JSON fields are ignored by Gin binding, consistent with create.
+type UpdateAppSettingsRequest struct {
+	Name         *string `json:"name,omitempty"`
+	GitBranch    *string `json:"git_branch,omitempty"`
+	RootDir      *string `json:"root_dir,omitempty"`
+	BuildCommand *string `json:"build_command,omitempty"`
+	StartCommand *string `json:"start_command,omitempty"`
+	HealthPath   *string `json:"health_path,omitempty"`
+}
+
 type App struct {
 	ID                   string    `json:"id"`
 	Name                 string    `json:"name"`

@@ -1,6 +1,6 @@
 "use client";
 
-import { GithubIcon, LockIcon, LogsIcon, RocketIcon } from "@/components/brand/icons";
+import { GithubIcon, LogsIcon, RocketIcon } from "@/components/brand/icons";
 import { relativeDate } from "@/components/dashboard/repository-card";
 import {
   DeployButton,
@@ -352,30 +352,3 @@ export function ProjectLogs({
   );
 }
 
-export function ProjectSettings({ app }: { app: JumprApp }) {
-  return (
-    <section aria-labelledby="settings-title" className="dash-settings-stack">
-      <div className="dash-section-head dash-section-head-first">
-        <div>
-          <h2 id="settings-title">Settings</h2>
-          <p>Current saved configuration for this app. Editing is not available yet.</p>
-        </div>
-        <span className="dash-badge"><LockIcon className="h-3 w-3" />Read-only</span>
-      </div>
-      <section className="dash-panel" aria-labelledby="general-settings-title">
-        <div className="dash-panel-head"><h2 id="general-settings-title" className="dash-panel-title">General</h2></div>
-        <dl className="dash-config-rows">
-          <div><dt>Name</dt><dd>{app.name}</dd></div>
-          <div><dt>Slug</dt><dd className="dash-mono">{app.slug}</dd></div>
-          <div><dt>Status</dt><dd>{app.status}</dd></div>
-          <div><dt>Created</dt><dd>{formatDate(app.created_at)}</dd></div>
-          <div><dt>Updated</dt><dd>{formatDate(app.updated_at)}</dd></div>
-        </dl>
-      </section>
-      <section className="dash-panel" aria-labelledby="build-settings-title">
-        <div className="dash-panel-head"><h2 id="build-settings-title" className="dash-panel-title">Build and source</h2></div>
-        <ConfigRows app={app} />
-      </section>
-    </section>
-  );
-}

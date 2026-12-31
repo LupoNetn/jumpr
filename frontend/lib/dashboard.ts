@@ -192,3 +192,41 @@ export async function fetchApp(id: string, signal: AbortSignal): Promise<FetchAp
   if (!body.app) throw new Error("Could not load this project.");
   return { status: "ready", app: body.app };
 }
+
+export type UpdateAppSettingsInput = {
+  name: string;
+  git_branch: string;
+  root_dir: string;
+  build_command: string;
+  start_command: string;
+  health_path: string;
+};
+
+export async function updateAppSettings(
+  id: string,
+  input: UpdateAppSettingsInput,
+): Promise<JumprApp> {
+  const response = await fetch(
+    `${site.apiBaseUrl}/api/v1/apps/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      credentials: "include",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+  if (response.status === 401) throw new Error("signed-out");
+  const body = (await response.json().catch(() => ({}))) as {
+    app?: JumprApp;
+    error?: string;
+  };
+  if (!response.ok || !body.app) {
+    throw new Error(
+      body.error ||
+        (response.status === 404
+          ? "This project is not in your workspace."
+          : "Could not save settings. Check the fields and try again."),
+    );
+  }
+  return body.app;
+}

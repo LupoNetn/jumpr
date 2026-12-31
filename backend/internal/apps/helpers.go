@@ -51,45 +51,79 @@ func newUUID() (pgtype.UUID, error) {
 	return pgtype.UUID{Bytes: b, Valid: true}, nil
 }
 
+// appSettings is the editable configuration shared by create and settings
+// update, so both paths enforce exactly the same bounds.
+type appSettings struct {
+	name         string
+	gitBranch    string
+	rootDir      string
+	buildCommand string
+	startCommand string
+	healthPath   string
+}
+
 func validateCreateRequest(req *CreateAppRequest) error {
 	req.GitHubInstallationID = strings.TrimSpace(req.GitHubInstallationID)
-	req.Name = strings.TrimSpace(req.Name)
-	req.GitBranch = strings.TrimSpace(req.GitBranch)
-	req.RootDir = strings.TrimSpace(req.RootDir)
-	req.BuildCommand = strings.TrimSpace(req.BuildCommand)
-	req.StartCommand = strings.TrimSpace(req.StartCommand)
-	req.HealthPath = strings.TrimSpace(req.HealthPath)
-
 	if req.GitHubInstallationID == "" || req.GitHubRepoID <= 0 {
 		return fmt.Errorf("%w: github_installation_id and github_repo_id are required", ErrInvalidInput)
 	}
 	if _, err := parseUUID(req.GitHubInstallationID); err != nil {
 		return err
 	}
-	if utf8.RuneCountInString(req.Name) > maxNameLength || hasControl(req.Name) {
+	// Name and branch may be empty on create: they default from the repo.
+	settings := appSettings{
+		name: req.Name, gitBranch: req.GitBranch, rootDir: req.RootDir,
+		buildCommand: req.BuildCommand, startCommand: req.StartCommand, healthPath: req.HealthPath,
+	}
+	if err := validateAppSettings(&settings, true); err != nil {
+		return err
+	}
+	req.Name, req.GitBranch, req.RootDir = settings.name, settings.gitBranch, settings.rootDir
+	req.BuildCommand, req.StartCommand, req.HealthPath = settings.buildCommand, settings.startCommand, settings.healthPath
+	return nil
+}
+
+// validateAppSettings trims and bounds editable settings in place.
+// allowEmptyNameBranch is create-only, where both default from the repo;
+// a settings update always validates the merged, complete values.
+func validateAppSettings(settings *appSettings, allowEmptyNameBranch bool) error {
+	settings.name = strings.TrimSpace(settings.name)
+	settings.gitBranch = strings.TrimSpace(settings.gitBranch)
+	settings.rootDir = strings.TrimSpace(settings.rootDir)
+	settings.buildCommand = strings.TrimSpace(settings.buildCommand)
+	settings.startCommand = strings.TrimSpace(settings.startCommand)
+	settings.healthPath = strings.TrimSpace(settings.healthPath)
+
+	if !allowEmptyNameBranch && settings.name == "" {
+		return fmt.Errorf("%w: name is required", ErrInvalidInput)
+	}
+	if utf8.RuneCountInString(settings.name) > maxNameLength || hasControl(settings.name) {
 		return fmt.Errorf("%w: name is too long or contains control characters", ErrInvalidInput)
 	}
-	if req.GitBranch != "" && (len(req.GitBranch) > maxBranchLength || !branchPattern.MatchString(req.GitBranch) || strings.Contains(req.GitBranch, "..") || strings.HasSuffix(req.GitBranch, "/") || strings.HasSuffix(req.GitBranch, ".lock")) {
+	if !allowEmptyNameBranch && settings.gitBranch == "" {
+		return fmt.Errorf("%w: git_branch is required", ErrInvalidInput)
+	}
+	if settings.gitBranch != "" && (len(settings.gitBranch) > maxBranchLength || !branchPattern.MatchString(settings.gitBranch) || strings.Contains(settings.gitBranch, "..") || strings.HasSuffix(settings.gitBranch, "/") || strings.HasSuffix(settings.gitBranch, ".lock")) {
 		return fmt.Errorf("%w: git_branch is invalid", ErrInvalidInput)
 	}
-	if req.RootDir == "" {
-		req.RootDir = "."
+	if settings.rootDir == "" {
+		settings.rootDir = "."
 	}
-	if len(req.RootDir) > maxRootDirLength || strings.HasPrefix(req.RootDir, "/") || strings.Contains(req.RootDir, "\\") || hasControl(req.RootDir) {
+	if len(settings.rootDir) > maxRootDirLength || strings.HasPrefix(settings.rootDir, "/") || strings.Contains(settings.rootDir, "\\") || hasControl(settings.rootDir) {
 		return fmt.Errorf("%w: root_dir must be a relative path inside the repository", ErrInvalidInput)
 	}
-	cleanRoot := path.Clean(req.RootDir)
+	cleanRoot := path.Clean(settings.rootDir)
 	if cleanRoot == ".." || strings.HasPrefix(cleanRoot, "../") {
 		return fmt.Errorf("%w: root_dir must stay inside the repository", ErrInvalidInput)
 	}
-	req.RootDir = cleanRoot
-	if req.BuildCommand == "" || req.StartCommand == "" || len(req.BuildCommand) > maxCommandLength || len(req.StartCommand) > maxCommandLength || hasControl(req.BuildCommand) || hasControl(req.StartCommand) {
+	settings.rootDir = cleanRoot
+	if settings.buildCommand == "" || settings.startCommand == "" || len(settings.buildCommand) > maxCommandLength || len(settings.startCommand) > maxCommandLength || hasControl(settings.buildCommand) || hasControl(settings.startCommand) {
 		return fmt.Errorf("%w: build_command and start_command are required and must be bounded", ErrInvalidInput)
 	}
-	if req.HealthPath == "" {
-		req.HealthPath = "/health"
+	if settings.healthPath == "" {
+		settings.healthPath = "/health"
 	}
-	if len(req.HealthPath) > maxHealthLength || !strings.HasPrefix(req.HealthPath, "/") || strings.ContainsAny(req.HealthPath, " \t\r\n?#") || hasControl(req.HealthPath) {
+	if len(settings.healthPath) > maxHealthLength || !strings.HasPrefix(settings.healthPath, "/") || strings.ContainsAny(settings.healthPath, " \t\r\n?#") || hasControl(settings.healthPath) {
 		return fmt.Errorf("%w: health_path must be an absolute path", ErrInvalidInput)
 	}
 	return nil

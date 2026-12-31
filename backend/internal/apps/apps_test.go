@@ -36,6 +36,9 @@ type fakeStore struct {
 	created         []sqlc.CreateAppParams
 	apps            []sqlc.App
 	getErr          error
+	getApp          *sqlc.App
+	updated         []sqlc.UpdateAppSettingsParams
+	updateErr       error
 }
 
 func (f *fakeStore) GetGitHubInstallationByIDAndUser(_ context.Context, arg sqlc.GetGitHubInstallationByIDAndUserParams) (sqlc.GithubInstallation, error) {
@@ -75,7 +78,25 @@ func (f *fakeStore) GetAppByIDAndOwner(_ context.Context, arg sqlc.GetAppByIDAnd
 	if f.getErr != nil {
 		return sqlc.App{}, f.getErr
 	}
-	return sqlc.App{ID: arg.ID, OwnerID: arg.OwnerID, Name: "jumpr", Slug: "jumpr", Status: "idle"}, nil
+	if f.getApp != nil {
+		return *f.getApp, nil
+	}
+	return sqlc.App{
+		ID: arg.ID, OwnerID: arg.OwnerID, Name: "jumpr", Slug: "jumpr", Status: "idle",
+		GitBranch: "main", RootDir: ".", BuildCommand: "go build ./...",
+		StartCommand: "python -m http.server %PORT%", HealthPath: "/",
+	}, nil
+}
+func (f *fakeStore) UpdateAppSettings(_ context.Context, arg sqlc.UpdateAppSettingsParams) (sqlc.App, error) {
+	f.updated = append(f.updated, arg)
+	if f.updateErr != nil {
+		return sqlc.App{}, f.updateErr
+	}
+	return sqlc.App{
+		ID: arg.ID, OwnerID: arg.OwnerID, Name: arg.Name, Slug: "jumpr", Status: "idle",
+		GitBranch: arg.GitBranch, RootDir: arg.RootDir, BuildCommand: arg.BuildCommand,
+		StartCommand: arg.StartCommand, HealthPath: arg.HealthPath,
+	}, nil
 }
 
 type fakeVerifier struct {
@@ -195,6 +216,13 @@ func (f fakeAPIService) ListApps(context.Context, string) ([]App, error) { retur
 func (f fakeAPIService) GetApp(context.Context, string, string) (App, error) {
 	return App{}, f.err
 }
+func (f fakeAPIService) UpdateAppSettings(_ context.Context, _, _ string, req UpdateAppSettingsRequest) (App, error) {
+	app := App{ID: "app-1", Name: "jumpr", Slug: "jumpr", Status: "idle"}
+	if req.StartCommand != nil {
+		app.StartCommand = *req.StartCommand
+	}
+	return app, f.err
+}
 
 func TestHandlerBindsJSONAndMapsErrors(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -230,4 +258,85 @@ func TestGetAppOtherOwnerIsNotFound(t *testing.T) {
 		t.Fatalf("expected not found, got %v", err)
 	}
 	_ = uuid(userID)
+}
+
+func strPtr(value string) *string { return &value }
+
+func TestUpdateAppSettingsMergesAndKeepsImmutable(t *testing.T) {
+	store := &fakeStore{}
+	svc := testService(store, fakeVerifier{})
+	app, err := svc.UpdateAppSettings(context.Background(), userID, installationID, UpdateAppSettingsRequest{
+		StartCommand: strPtr("py -m http.server %PORT%"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.StartCommand != "py -m http.server %PORT%" || app.Slug != "jumpr" {
+		t.Fatalf("unexpected app %+v", app)
+	}
+	if len(store.updated) != 1 {
+		t.Fatalf("updated = %+v", store.updated)
+	}
+	got := store.updated[0]
+	// Untouched fields merge from the saved app, not from zero values.
+	if got.Name != "jumpr" || got.GitBranch != "main" || got.RootDir != "." ||
+		got.BuildCommand != "go build ./..." || got.HealthPath != "/" {
+		t.Fatalf("merge lost saved settings: %+v", got)
+	}
+}
+
+func TestUpdateAppSettingsOtherOwnerAndValidation(t *testing.T) {
+	svc := testService(&fakeStore{getErr: pgx.ErrNoRows}, fakeVerifier{})
+	_, err := svc.UpdateAppSettings(context.Background(), userID, installationID, UpdateAppSettingsRequest{
+		StartCommand: strPtr("./api"),
+	})
+	if !errors.Is(err, ErrAppNotFound) {
+		t.Fatalf("other owner: %v", err)
+	}
+
+	svc = testService(&fakeStore{}, fakeVerifier{})
+	for name, req := range map[string]UpdateAppSettingsRequest{
+		"empty":           {},
+		"blank name":      {Name: strPtr("  ")},
+		"blank branch":    {GitBranch: strPtr("")},
+		"bad branch":      {GitBranch: strPtr("bad..branch")},
+		"root escape":     {RootDir: strPtr("../secret")},
+		"root absolute":   {RootDir: strPtr("/etc")},
+		"blank build":     {BuildCommand: strPtr("")},
+		"blank start":     {StartCommand: strPtr(" ")},
+		"relative health": {HealthPath: strPtr("health")},
+		"long name":       {Name: strPtr(strings.Repeat("a", maxNameLength+1))},
+	} {
+		if _, err := svc.UpdateAppSettings(context.Background(), userID, installationID, req); !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("%s: expected invalid input, got %v", name, err)
+		}
+	}
+}
+
+func TestUpdateAppSettingsHandlerIgnoresImmutableFields(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewHandler(fakeAPIService{})
+	r := gin.New()
+	r.PATCH("/apps/:id", func(c *gin.Context) { c.Set("user_id", userID); h.updateAppSettingsHandler(c) })
+	rec := httptest.NewRecorder()
+	// slug/owner/repo fields are not in the request type: Gin ignores them,
+	// exactly like create, so they can never reach the service.
+	body := `{"start_command":"npx --yes serve -l %PORT% .","slug":"hacked","owner_id":"x","github_repo_id":1}`
+	req := httptest.NewRequest(http.MethodPatch, "/apps/"+installationID, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"slug":"jumpr"`) {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	h = NewHandler(fakeAPIService{err: ErrAppNotFound})
+	r = gin.New()
+	r.PATCH("/apps/:id", func(c *gin.Context) { c.Set("user_id", userID); h.updateAppSettingsHandler(c) })
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPatch, "/apps/"+installationID, strings.NewReader(`{"name":"x"}`))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("other owner code=%d body=%s", rec.Code, rec.Body.String())
+	}
 }
