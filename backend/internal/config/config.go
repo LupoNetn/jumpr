@@ -3,7 +3,9 @@ package config
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/joho/godotenv"
 	"github.com/luponetn/jumpr/internal/logger"
@@ -27,6 +29,13 @@ type Config struct {
 	GithubAppWebhookSecret  string
 	FrontendURL             string
 	CORSOrigins             []string
+
+	// Deployment worker (in-process channel queue for now).
+	DeployWorkerCount  int
+	DeployQueueSize    int
+	DeployBuildTimeout time.Duration
+	DeployStartTimeout time.Duration
+	DeployReleasesDir  string
 }
 
 func (c *Config) IsProduction() bool {
@@ -84,7 +93,59 @@ func LoadEnv() (*Config, error) {
 		return nil, fmt.Errorf("GITHUB_APP_PRIVATE_KEY or GITHUB_APP_PRIVATE_KEY_PATH is required in production")
 	}
 
+	if err := cfg.loadDeployConfig(); err != nil {
+		return nil, err
+	}
+
 	return cfg, nil
+}
+
+// loadDeployConfig reads the deployment worker settings. Every value has a
+// default so a fresh checkout deploys without extra setup; an invalid value
+// fails startup instead of silently running with a surprise limit.
+func (c *Config) loadDeployConfig() error {
+	var err error
+	if c.DeployWorkerCount, err = extractPositiveInt("JUMPR_WORKER_COUNT", 2); err != nil {
+		return err
+	}
+	if c.DeployQueueSize, err = extractPositiveInt("JUMPR_QUEUE_SIZE", 64); err != nil {
+		return err
+	}
+	if c.DeployBuildTimeout, err = extractPositiveDuration("JUMPR_BUILD_TIMEOUT", 10*time.Minute); err != nil {
+		return err
+	}
+	if c.DeployStartTimeout, err = extractPositiveDuration("JUMPR_START_TIMEOUT", 60*time.Second); err != nil {
+		return err
+	}
+	c.DeployReleasesDir = strings.TrimSpace(os.Getenv("JUMPR_RELEASES_DIR"))
+	if c.DeployReleasesDir == "" {
+		c.DeployReleasesDir = "./releases"
+	}
+	return nil
+}
+
+func extractPositiveInt(key string, fallback int) (int, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	val, err := strconv.Atoi(raw)
+	if err != nil || val <= 0 {
+		return 0, fmt.Errorf("%s must be a positive integer", key)
+	}
+	return val, nil
+}
+
+func extractPositiveDuration(key string, fallback time.Duration) (time.Duration, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	val, err := time.ParseDuration(raw)
+	if err != nil || val <= 0 {
+		return 0, fmt.Errorf("%s must be a positive duration such as 10m or 60s", key)
+	}
+	return val, nil
 }
 
 // extractSecret never logs the secret value. In production a missing secret

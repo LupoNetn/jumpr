@@ -35,7 +35,7 @@ SET status = 'building',
     git_commit = $2,
     started_at = now(),
     updated_at = now()
-WHERE id = $1
+WHERE id = $1 AND status = 'queued'
 RETURNING *;
 
 -- name: MarkDeploymentLive :one
@@ -45,7 +45,7 @@ SET status = 'live',
     image_digest = $3,
     finished_at = now(),
     updated_at = now()
-WHERE id = $1
+WHERE id = $1 AND status IN ('building', 'starting', 'health_checking')
 RETURNING *;
 
 -- name: MarkDeploymentFailed :one
@@ -55,5 +55,28 @@ SET status = 'failed',
     error_message = $3,
     finished_at = now(),
     updated_at = now()
+WHERE id = $1 AND status IN ('queued', 'building', 'starting', 'health_checking')
+RETURNING *;
+
+-- name: SetDeploymentCommit :one
+UPDATE deployments
+SET git_commit = $2,
+    updated_at = now()
 WHERE id = $1
 RETURNING *;
+
+-- name: ListQueuedDeployments :many
+SELECT * FROM deployments
+WHERE status = 'queued'
+ORDER BY queued_at ASC, created_at ASC;
+
+-- name: ListInterruptedDeployments :many
+SELECT * FROM deployments
+WHERE status IN ('building', 'starting', 'health_checking')
+ORDER BY created_at ASC;
+
+-- name: ListCurrentLiveDeployments :many
+SELECT d.* FROM deployments d
+JOIN apps a ON a.live_deployment_id = d.id
+WHERE d.status = 'live'
+ORDER BY d.created_at ASC;

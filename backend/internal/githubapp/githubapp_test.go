@@ -59,6 +59,9 @@ func (f fakeService) ListRepositories(ctx context.Context, userID string) ([]Rep
 	return f.repos, f.err
 }
 
+func (f fakeService) InstallationToken(context.Context, sqlc.GithubInstallation) (string, error) {
+	return "", f.err
+}
 func (f fakeService) VerifyInstallationRepository(ctx context.Context, installation sqlc.GithubInstallation, githubRepoID int64) (RepositorySummary, error) {
 	if f.err != nil {
 		return RepositorySummary{}, f.err

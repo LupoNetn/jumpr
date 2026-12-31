@@ -55,3 +55,7 @@ SET github_installation_id = $3,
     updated_at = now()
 WHERE id = $1 AND owner_id = $2
 RETURNING *;
+
+-- name: GetAppByID :one
+SELECT * FROM apps
+WHERE id = $1;
