@@ -104,7 +104,7 @@ export function OverviewPanel({ user, installations, repositories, apps, query, 
             </div>
           ) : recent.length ? (
             <ul className="dash-card-grid">
-              {recent.map((repo) => <RepositoryCard key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} imported={readyApps.some((app) => app.github_repo_id === repo.github_repo_id)} onImport={onImport} onOpenProjects={onOpenProjects} />)}
+              {recent.map((repo) => <RepositoryCard key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} importedAppId={readyApps.find((app) => app.github_repo_id === repo.github_repo_id)?.id ?? null} onImport={onImport} />)}
             </ul>
           ) : (
             <div className="dash-empty">

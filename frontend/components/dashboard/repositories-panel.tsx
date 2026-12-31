@@ -20,10 +20,9 @@ type Props = {
   onRefresh: () => void;
   apps: JumprApp[];
   onImport: (repo: GitHubRepository) => void;
-  onOpenProjects: () => void;
 };
 
-export function RepositoriesPanel({ connected, state, refreshing, query, onQueryChange, onRefresh, apps, onImport, onOpenProjects }: Props) {
+export function RepositoriesPanel({ connected, state, refreshing, query, onQueryChange, onRefresh, apps, onImport }: Props) {
   const [account, setAccount] = useState("all");
   const searchRef = useRef<HTMLInputElement>(null);
   const repos = useMemo(() => state.status === "ready" ? state.repos : [], [state]);
@@ -92,7 +91,7 @@ export function RepositoriesPanel({ connected, state, refreshing, query, onQuery
             <p aria-live="polite" className="dash-count">{visible.length} of {repos.length}</p>
           </div>
           {visible.length ? (
-            <ul className="dash-repo-list">{visible.map((repo) => <RepositoryRow key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} imported={apps.some((app) => app.github_repo_id === repo.github_repo_id)} onImport={onImport} onOpenProjects={onOpenProjects} />)}</ul>
+            <ul className="dash-repo-list">{visible.map((repo) => <RepositoryRow key={`${repo.github_installation_id}-${repo.github_repo_id}`} repo={repo} importedAppId={apps.find((app) => app.github_repo_id === repo.github_repo_id)?.id ?? null} onImport={onImport} />)}</ul>
           ) : (
             <div className="dash-empty"><h2>No repositories match</h2><p>Try a different search or account.</p><button type="button" onClick={() => { onQueryChange(""); setAccount("all"); }} className="dash-button">Clear filters</button></div>
           )}

@@ -39,6 +39,8 @@ type Props = {
   onRefresh: () => void;
   onImportRepositories: () => void;
   onLogout: () => void;
+  breadcrumbLabel?: string;
+  projectMode?: boolean;
 };
 
 function Avatar({ user, className = "dash-avatar" }: { user: DashboardUser; className?: string }) {
@@ -51,14 +53,14 @@ function Avatar({ user, className = "dash-avatar" }: { user: DashboardUser; clas
   return <span className={`${className} dash-avatar-fallback`}>{name.slice(0, 1).toUpperCase()}</span>;
 }
 
-export function DashboardSidebar({ user, installations, activeTab, sidebarOpen, onTabChange, onFind, onToggleSidebar }: Omit<Props, "refreshing" | "onRefresh" | "onImportRepositories" | "onLogout">) {
+export function DashboardSidebar({ user, installations, activeTab, sidebarOpen, onTabChange, onFind, onToggleSidebar, projectMode = false }: Omit<Props, "refreshing" | "onRefresh" | "onImportRepositories" | "onLogout" | "breadcrumbLabel">) {
   const connected = installations.length > 0;
   const navItem = (tab: (typeof dashboardTabs)[number]) => {
     const Icon = icons[tab.id];
     const active = activeTab === tab.id;
     return (
-      <a key={tab.id} href={`#${tab.id}`} aria-current={active ? "page" : undefined}
-        onClick={(event) => { event.preventDefault(); onTabChange(tab.id); onToggleSidebar(false); }}
+      <a key={tab.id} href={projectMode ? `/dashboard#${tab.id}` : `#${tab.id}`} aria-current={active ? "page" : undefined}
+        onClick={(event) => { if (!projectMode) event.preventDefault(); onTabChange(tab.id); onToggleSidebar(false); }}
         className={`dash-nav-item ${active ? "is-active" : ""}`}>
         <Icon className="h-4 w-4" />
         <span className="dash-nav-item-label">{tab.label}</span>
@@ -121,8 +123,8 @@ export function DashboardSidebar({ user, installations, activeTab, sidebarOpen, 
   );
 }
 
-export function DashboardTopbar({ user, installations, activeTab, refreshing, onToggleSidebar, onRefresh, onImportRepositories, onLogout }: Pick<Props, "user" | "installations" | "activeTab" | "refreshing" | "onToggleSidebar" | "onRefresh" | "onImportRepositories" | "onLogout">) {
-  const label = dashboardTabs.find((tab) => tab.id === activeTab)?.label ?? "Overview";
+export function DashboardTopbar({ user, installations, activeTab, refreshing, onToggleSidebar, onRefresh, onImportRepositories, onLogout, breadcrumbLabel }: Pick<Props, "user" | "installations" | "activeTab" | "refreshing" | "onToggleSidebar" | "onRefresh" | "onImportRepositories" | "onLogout" | "breadcrumbLabel">) {
+  const label = breadcrumbLabel ?? dashboardTabs.find((tab) => tab.id === activeTab)?.label ?? "Overview";
   const connected = installations.length > 0;
   return (
     <header className="dash-topbar">

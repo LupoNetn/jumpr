@@ -8,6 +8,7 @@ import { DashboardError, DashboardLoading, DashboardSignedOut } from "@/componen
 import { OverviewPanel } from "@/components/dashboard/overview-panel";
 import { ProjectsPanel, type AppsState } from "@/components/dashboard/projects-panel";
 import { CreateAppModal } from "@/components/dashboard/create-app-modal";
+import { CreateSuccessModal } from "@/components/dashboard/create-success-modal";
 import { RepositoriesPanel, type RepositoriesState } from "@/components/dashboard/repositories-panel";
 import { fetchApps, fetchDashboard, fetchRepositories, logout, type DashboardResult, type GitHubRepository, type JumprApp } from "@/lib/dashboard";
 
@@ -33,6 +34,7 @@ export function DashboardShell() {
   const [repositories, setRepositories] = useState<RepositoriesState>({ status: "idle" });
   const [apps, setApps] = useState<AppsState>({ status: "idle" });
   const [importRepo, setImportRepo] = useState<GitHubRepository | null>(null);
+  const [createdApp, setCreatedApp] = useState<JumprApp | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [repoQuery, setRepoQuery] = useState("");
@@ -125,7 +127,7 @@ export function DashboardShell() {
   const user = view.status === "ready" ? view.user : null;
   const connected = view.status === "ready" && view.installations.length > 0;
   const handleLogout = async () => {
-    try { await logout(); } finally { setView({ status: "signed-out" }); setRepositories({ status: "idle" }); setApps({ status: "idle" }); setImportRepo(null); }
+    try { await logout(); } finally { setView({ status: "signed-out" }); setRepositories({ status: "idle" }); setApps({ status: "idle" }); setImportRepo(null); setCreatedApp(null); }
   };
 
   const installations = view.status === "ready" ? view.installations : [];
@@ -147,7 +149,7 @@ export function DashboardShell() {
                 </div>
               ) : null}
               {activeTab === "overview" ? <OverviewPanel user={view.user} installations={view.installations} repositories={repositories} apps={apps} query={repoQuery} refreshing={refreshing} onQueryChange={setRepoQuery} onRefresh={() => void loadRepositories(connected)} onOpenRepositories={() => changeTab("repositories")} onOpenProjects={() => changeTab("projects")} onOpenGitHub={() => changeTab("github")} onImport={setImportRepo} /> : null}
-              {activeTab === "repositories" ? <RepositoriesPanel connected={connected} state={repositories} refreshing={refreshing} query={repoQuery} onQueryChange={setRepoQuery} onRefresh={() => void loadRepositories(connected)} apps={apps.status === "ready" ? apps.apps : []} onImport={setImportRepo} onOpenProjects={() => changeTab("projects")} /> : null}
+              {activeTab === "repositories" ? <RepositoriesPanel connected={connected} state={repositories} refreshing={refreshing} query={repoQuery} onQueryChange={setRepoQuery} onRefresh={() => void loadRepositories(connected)} apps={apps.status === "ready" ? apps.apps : []} onImport={setImportRepo} /> : null}
               {activeTab === "projects" ? <ProjectsPanel connected={connected} apps={apps} onOpenRepositories={() => changeTab("repositories")} onRetry={() => void loadApps()} /> : null}
               {activeTab === "github" ? <ConnectionPanel installations={view.installations} repositories={repositories} /> : null}
             </>
@@ -160,10 +162,11 @@ export function DashboardShell() {
             onCreated={(app: JumprApp) => {
               setApps((current) => ({ status: "ready", apps: [app, ...(current.status === "ready" ? current.apps.filter((item) => item.id !== app.id) : [])] }));
               setImportRepo(null);
-              changeTab("projects");
+              setCreatedApp(app);
             }}
           />
         ) : null}
+        {createdApp ? <CreateSuccessModal app={createdApp} onClose={() => { setCreatedApp(null); changeTab("projects"); }} /> : null}
         <footer className="dash-footer">Jumpr shows only what already works. Deploys come next.</footer>
       </div>
     </div>

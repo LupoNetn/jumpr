@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { GithubIcon } from "@/components/brand/icons";
 import { relativeDate } from "@/components/dashboard/repository-card";
 import type { JumprApp } from "@/lib/dashboard";
@@ -5,7 +6,8 @@ import type { JumprApp } from "@/lib/dashboard";
 export function ProjectCard({ app }: { app: JumprApp }) {
   const created = relativeDate(app.created_at);
   return (
-    <li className="dash-repo-card dash-project-card">
+    <li>
+      <Link href={`/dashboard/projects/${app.id}`} className="dash-repo-card dash-project-card" aria-label={`Open ${app.name} project`}>
       <div className="dash-repo-card-head">
         <span className="dash-repo-avatar" aria-hidden="true">{app.name.slice(0, 1).toUpperCase()}</span>
         <div className="dash-repo-card-title">
@@ -22,8 +24,9 @@ export function ProjectCard({ app }: { app: JumprApp }) {
         <GithubIcon className="h-3.5 w-3.5" />
         <span>{app.github_full_name ?? "GitHub repository"}</span>
         <span className="dash-mono">{app.git_branch}</span>
-        <span className="dash-repo-card-pushed">Deploy next</span>
+        <span className="dash-repo-card-pushed">Open project →</span>
       </p>
+      </Link>
     </li>
   );
 }
