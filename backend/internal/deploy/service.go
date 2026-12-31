@@ -197,9 +197,9 @@ func (s *service) CreateDeployment(ctx context.Context, userID, appID string, re
 	// API error, so those are logged and the deployment still enqueues.
 	if _, err := s.store.SetAppStatus(ctx, sqlc.SetAppStatusParams{
 		ID:     app.ID,
-		Status: appStatusWhileDeploying(app, row.ID, "queued"),
+		Status: appStatusWhileDeploying(app, row.ID),
 	}); err != nil {
-		s.logger.Error("update app status to queued", "app_id", app.ID.String(), "err", err)
+		s.logger.Error("update app status to building", "app_id", app.ID.String(), "err", err)
 	}
 
 	// Write the queued log line before enqueueing so the worker's sequence

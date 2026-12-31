@@ -54,7 +54,7 @@ func (s *service) runDeployment(ctx context.Context, deploymentID pgtype.UUID) {
 			"deployment_id", deploymentID.String(), "err", err)
 		return
 	}
-	s.setAppStatus(ctx, app, appStatusWhileDeploying(app, deployment.ID, "building"))
+	s.setAppStatus(ctx, app, appStatusWhileDeploying(app, deployment.ID))
 	logs.write(ctx, "system", "system", "deployment started")
 
 	proc, err := s.executePipeline(ctx, app, deployment, logs)
@@ -257,8 +257,9 @@ func (s *service) cloneURLFor(ctx context.Context, app sqlc.App, logs *logWriter
 }
 
 // failDeployment marks a deployment failed and fixes the app status: back
-// to 'live' when a previous version is still serving, otherwise 'failed'
-// with no live port. It is also used by startup recovery for interrupted
+// to 'live' when a previous version is still serving, 'crashed' when a
+// previous version's process is gone, otherwise 'idle' with no live port.
+// It is also used by startup recovery for interrupted
 // deployments, so it tolerates a deployment that already moved on.
 func (s *service) failDeployment(ctx context.Context, deployment sqlc.Deployment, logs *logWriter, code, message string) {
 	if logs == nil {
@@ -287,30 +288,18 @@ func (s *service) failDeployment(ctx context.Context, deployment sqlc.Deployment
 			"app_id", deployment.AppID.String(), "err", err)
 		return
 	}
-	if hasOtherLiveDeployment(app, deployment.ID) && s.registry.get(app.ID) != nil {
+	status := appStatusAfterDeploymentFailure(app, deployment.ID, s.registry.get(app.ID) != nil)
+	if status == "live" {
 		// The previous version is still serving; the app never went down.
-		s.setAppStatus(writeCtx, app, "live")
-		return
-	}
-	if hasOtherLiveDeployment(app, deployment.ID) {
-		// A previous version was live but its process is gone (restart
-		// recovery). Startup recovery marks it crashed; do not claim the
-		// app is live here.
-		if _, err := s.store.ClearAppLivePort(writeCtx, sqlc.ClearAppLivePortParams{
-			ID:     app.ID,
-			Status: "crashed",
-		}); err != nil {
-			s.logger.Error("mark app crashed after deployment failure",
-				"app_id", app.ID.String(), "err", err)
-		}
+		s.setAppStatus(writeCtx, app, status)
 		return
 	}
 	if _, err := s.store.ClearAppLivePort(writeCtx, sqlc.ClearAppLivePortParams{
 		ID:     app.ID,
-		Status: "failed",
+		Status: status,
 	}); err != nil {
-		s.logger.Error("mark app failed",
-			"app_id", app.ID.String(), "err", err)
+		s.logger.Error("update app status after deployment failure",
+			"app_id", app.ID.String(), "status", status, "err", err)
 	}
 }
 

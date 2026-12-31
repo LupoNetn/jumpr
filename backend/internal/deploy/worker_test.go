@@ -169,7 +169,8 @@ func TestWorkerPipelineEndToEnd(t *testing.T) {
 	defer cancel()
 	defer svc.Shutdown(context.Background())
 
-	// Create before the worker starts: deployment and app are queued, and
+	// Create before the worker starts: deployment is queued, app is
+	// building (queued is a deployment status, not an app status), and
 	// startup recovery is what picks it up.
 	created, err := svc.CreateDeployment(ctx, testOwnerID, appID.String(), CreateDeploymentRequest{})
 	if err != nil {
@@ -178,8 +179,8 @@ func TestWorkerPipelineEndToEnd(t *testing.T) {
 	if created.Status != "queued" {
 		t.Fatalf("created deployment status = %q, want queued", created.Status)
 	}
-	if got := store.app(appID).Status; got != "queued" {
-		t.Fatalf("app status after create = %q, want queued", got)
+	if got := store.app(appID).Status; got != "building" {
+		t.Fatalf("app status after create = %q, want building", got)
 	}
 	deploymentID := mustUUID(t, created.ID)
 
@@ -274,8 +275,8 @@ func TestWorkerBuildFailure(t *testing.T) {
 	if failed.Status != "failed" || failed.ErrorCode == nil || *failed.ErrorCode != "build_failed" {
 		t.Fatalf("deployment = %q code %v, want failed/build_failed", failed.Status, failed.ErrorCode)
 	}
-	if got := store.app(appID).Status; got != "failed" {
-		t.Fatalf("app status = %q, want failed", got)
+	if got := store.app(appID).Status; got != "idle" {
+		t.Fatalf("app status = %q, want idle (failed is a deployment status)", got)
 	}
 	if joined := strings.Join(logMessages(store, deploymentID), "\n"); !strings.Contains(joined, "build-boom") {
 		t.Fatalf("build stderr missing from logs:\n%s", joined)
@@ -310,8 +311,8 @@ func TestWorkerHealthCheckFailureKillsProcess(t *testing.T) {
 	if svc.registry.get(appID) != nil {
 		t.Fatal("unhealthy process was left in the registry")
 	}
-	if got := store.app(appID).Status; got != "failed" {
-		t.Fatalf("app status = %q, want failed", got)
+	if got := store.app(appID).Status; got != "idle" {
+		t.Fatalf("app status = %q, want idle (failed is a deployment status)", got)
 	}
 }
 
@@ -350,8 +351,8 @@ func TestStartupRecovery(t *testing.T) {
 	if interrupted.Status != "failed" || interrupted.ErrorCode == nil || *interrupted.ErrorCode != "interrupted" {
 		t.Fatalf("interrupted deployment = %q %v, want failed/interrupted", interrupted.Status, interrupted.ErrorCode)
 	}
-	if got := store.app(interruptedAppID).Status; got != "failed" {
-		t.Fatalf("interrupted app status = %q, want failed", got)
+	if got := store.app(interruptedAppID).Status; got != "idle" {
+		t.Fatalf("interrupted app status = %q, want idle (failed is a deployment status)", got)
 	}
 	liveApp := store.app(liveAppID)
 	if liveApp.Status != "crashed" || liveApp.LivePort != nil {
@@ -421,5 +422,38 @@ func TestCommandEnvDoesNotLeakServerSecrets(t *testing.T) {
 	}
 	if len(secrets) != 1 || secrets[0] != "app-secret" {
 		t.Fatalf("secrets = %v, want [app-secret]", secrets)
+	}
+}
+
+// TestAppStatusMapping pins deployment-phase -> app-status mapping against
+// apps_status_check (idle|building|live|stopped|crashed). Regression test
+// for queued/failed leaking into apps.status.
+func TestAppStatusMapping(t *testing.T) {
+	deploymentID := mustUUID(t, "22222222-2222-4222-8222-222222222222")
+	otherID := mustUUID(t, "33333333-3333-4333-8333-333333333333")
+
+	if got := appStatusWhileDeploying(sqlc.App{}, deploymentID); got != "building" {
+		t.Fatalf("while deploying, no live version = %q, want building", got)
+	}
+	liveApp := sqlc.App{LiveDeploymentID: otherID}
+	if got := appStatusWhileDeploying(liveApp, deploymentID); got != "live" {
+		t.Fatalf("while deploying, previous live = %q, want live", got)
+	}
+
+	cases := []struct {
+		name    string
+		app     sqlc.App
+		serving bool
+		want    string
+	}{
+		{"nothing ever live", sqlc.App{}, false, "idle"},
+		{"previous still serving", liveApp, true, "live"},
+		{"previous process gone", liveApp, false, "crashed"},
+		{"live pointer is failed deployment", sqlc.App{LiveDeploymentID: deploymentID}, false, "crashed"},
+	}
+	for _, tc := range cases {
+		if got := appStatusAfterDeploymentFailure(tc.app, deploymentID, tc.serving); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }

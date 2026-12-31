@@ -98,14 +98,36 @@ func deploymentLogDTO(row sqlc.DeploymentLog) DeploymentLog {
 }
 
 // appStatusWhileDeploying is the app status shown while a deployment is
-// queued or building. A previous live version keeps serving during a
-// redeploy, so the app stays 'live' until the new version replaces it (or
-// the deployment fails and the old version is still the live one).
-func appStatusWhileDeploying(app sqlc.App, deploymentID pgtype.UUID, phase string) string {
-	if app.LiveDeploymentID.Valid && app.LiveDeploymentID != deploymentID {
+// queued, building, starting or health-checking. Deployment phases are not
+// app statuses: apps.status only allows idle|building|live|stopped|crashed
+// (apps_status_check), so every in-flight phase maps to 'building'. A
+// previous live version keeps serving during a redeploy, so the app stays
+// 'live' until the new version replaces it.
+func appStatusWhileDeploying(app sqlc.App, deploymentID pgtype.UUID) string {
+	if hasOtherLiveDeployment(app, deploymentID) {
 		return "live"
 	}
-	return phase
+	return "building"
+}
+
+// appStatusAfterDeploymentFailure maps a failed deployment back to a valid
+// app status. 'failed' is a deployment status, never an app status:
+//   - previous version still serving      -> live
+//   - previous version exists, process gone -> crashed (port cleared)
+//   - nothing was ever live               -> idle
+func appStatusAfterDeploymentFailure(app sqlc.App, deploymentID pgtype.UUID, previousServing bool) string {
+	if hasOtherLiveDeployment(app, deploymentID) {
+		if previousServing {
+			return "live"
+		}
+		return "crashed"
+	}
+	if app.LiveDeploymentID.Valid {
+		// Live pointer is this deployment itself; idle would violate the
+		// idle check (live_deployment_id must be NULL), so crashed.
+		return "crashed"
+	}
+	return "idle"
 }
 
 func hasOtherLiveDeployment(app sqlc.App, deploymentID pgtype.UUID) bool {

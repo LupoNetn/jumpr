@@ -90,7 +90,20 @@ func (f *fakeStore) GetAppByIDAndOwner(_ context.Context, arg sqlc.GetAppByIDAnd
 	return app, nil
 }
 
+// validAppStatus mirrors the apps_status_check constraint so tests fail
+// the way Postgres would if deployment phases leak into apps.status.
+func validAppStatus(status string) bool {
+	switch status {
+	case "idle", "building", "live", "stopped", "crashed":
+		return true
+	}
+	return false
+}
+
 func (f *fakeStore) SetAppStatus(_ context.Context, arg sqlc.SetAppStatusParams) (sqlc.App, error) {
+	if !validAppStatus(arg.Status) {
+		return sqlc.App{}, fmt.Errorf("apps_status_check violated by status %q", arg.Status)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	app, ok := f.apps[arg.ID]
@@ -119,6 +132,9 @@ func (f *fakeStore) SetAppLiveDeployment(_ context.Context, arg sqlc.SetAppLiveD
 }
 
 func (f *fakeStore) ClearAppLivePort(_ context.Context, arg sqlc.ClearAppLivePortParams) (sqlc.App, error) {
+	if !validAppStatus(arg.Status) {
+		return sqlc.App{}, fmt.Errorf("apps_status_check violated by status %q", arg.Status)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	app, ok := f.apps[arg.ID]
