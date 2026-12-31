@@ -3,10 +3,8 @@ package githubapp
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"time"
@@ -93,27 +91,10 @@ func (s *service) CompleteInstallation(ctx context.Context, userID string, insta
 		return sqlc.GithubInstallation{}, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/app/installations/%d", s.apiBaseURL, installationID), nil)
-	if err != nil {
-		return sqlc.GithubInstallation{}, err
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("Authorization", "Bearer "+appJWT)
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-
-	resp, err := s.httpClient.Do(req)
-	if err != nil {
-		return sqlc.GithubInstallation{}, fmt.Errorf("fetch installation: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return sqlc.GithubInstallation{}, fmt.Errorf("github api returned %d", resp.StatusCode)
-	}
-
 	var inst githubInstallationResponse
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&inst); err != nil {
-		return sqlc.GithubInstallation{}, fmt.Errorf("decode installation response: %w", err)
+	path := fmt.Sprintf("/app/installations/%d", installationID)
+	if err := s.githubJSON(ctx, http.MethodGet, path, appJWT, 1<<20, &inst); err != nil {
+		return sqlc.GithubInstallation{}, err
 	}
 	if err := verifyInstallationOwnership(inst, installationID, user.GithubID); err != nil {
 		return sqlc.GithubInstallation{}, err

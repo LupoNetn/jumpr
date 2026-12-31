@@ -285,7 +285,7 @@ a.dash-nav-item:hover { background: color-mix(in srgb, var(--d-rail-active) 65%,
 .dash-repo-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .dash-repo-title h3 { overflow: hidden; font-size: 14px; font-weight: 700; letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap; }
 .dash-repo-desc { display: -webkit-box; overflow: hidden; margin-top: 3px; color: var(--d-muted); font-size: 13px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
-.dash-repo-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; color: var(--d-faint); font-size: 12px; }
+.dash-repo-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-top: 6px; color: var(--d-faint); font-size: 12px; }
 .dash-repo-actions { display: flex; align-items: center; gap: 6px; }
 .dash-footnote { margin-top: 12px; color: var(--d-faint); font-size: 12px; }
 .dash-spin { animation: dash-spin .8s linear infinite; }
@@ -356,7 +356,7 @@ a.dash-nav-item:hover { background: color-mix(in srgb, var(--d-rail-active) 65%,
   .dash-search { width: 100%; }
   .dash-count { margin-left: 0; }
   .dash-repo-row { grid-template-columns: 34px minmax(0, 1fr); align-items: start; }
-  .dash-repo-actions { grid-column: 2; flex-wrap: wrap; }
+  .dash-repo-actions { grid-column: 2; flex-wrap: wrap; margin-top: 2px; }
   .dash-repo-actions .dash-button { min-height: 32px; padding-inline: 10px; }
   .dash-empty, .dash-project-empty { padding: 24px 20px; }
   .dash-empty-centered { padding: 36px 22px; }

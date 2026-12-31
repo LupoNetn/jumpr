@@ -78,3 +78,8 @@ type githubRepositoriesResponse struct {
 	TotalCount   int                `json:"total_count"`
 	Repositories []githubRepository `json:"repositories"`
 }
+
+type installCallbackQuery struct {
+	State          string `form:"state"`
+	InstallationID string `form:"installation_id"`
+}

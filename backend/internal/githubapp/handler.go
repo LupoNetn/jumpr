@@ -63,13 +63,17 @@ func (h *handler) callbackHandler(c *gin.Context) {
 	c.SetSameSite(http.SameSiteLaxMode)
 	c.SetCookie(installStateCookie, "", -1, "/", "", secure, true)
 
-	queryState := c.Query("state")
-	if cookieState == "" || queryState == "" || subtle.ConstantTimeCompare([]byte(cookieState), []byte(queryState)) != 1 {
+	var query installCallbackQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid install callback"})
+		return
+	}
+	if cookieState == "" || query.State == "" || subtle.ConstantTimeCompare([]byte(cookieState), []byte(query.State)) != 1 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid install state"})
 		return
 	}
 
-	rawID := c.Query("installation_id")
+	rawID := query.InstallationID
 	if rawID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "missing installation_id"})
 		return

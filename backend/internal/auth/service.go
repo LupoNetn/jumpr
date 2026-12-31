@@ -13,6 +13,23 @@ import (
 	"github.com/luponetn/jumpr/internal/db/sqlc"
 )
 
+type Service interface {
+	GithubLoginURL(state string) (string, error)
+	CompleteGithubLogin(ctx context.Context, code string) (Tokens, sqlc.User, error)
+	RefreshSession(ctx context.Context, refreshToken string) (Tokens, sqlc.User, error)
+	ParseAccessToken(token string) (Claims, error)
+	GetUserByID(ctx context.Context, id string) (sqlc.User, error)
+}
+
+type service struct {
+	queries    *sqlc.Queries
+	config     *config.Config
+	httpClient *http.Client
+	// Overridable in tests.
+	githubTokenURL string
+	githubAPIURL   string
+}
+
 func New(queries *sqlc.Queries, cfg *config.Config) Service {
 	return &service{
 		queries:        queries,
