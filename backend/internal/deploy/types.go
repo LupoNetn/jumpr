@@ -6,9 +6,10 @@ import (
 )
 
 var (
-	ErrInvalidInput     = errors.New("invalid deployment input")
-	ErrAppNotFound      = errors.New("app not found")
-	ErrActiveDeployment = errors.New("app already has an active deployment")
+	ErrInvalidInput       = errors.New("invalid deployment input")
+	ErrAppNotFound        = errors.New("app not found")
+	ErrDeploymentNotFound = errors.New("deployment not found")
+	ErrActiveDeployment   = errors.New("app already has an active deployment")
 )
 
 type CreateDeploymentRequest struct {
@@ -37,3 +38,25 @@ type Deployment struct {
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 }
+
+// DeploymentLog is one line of build/runtime/system output. Seq is
+// monotonic per deployment, so clients poll with after_seq = last seen seq.
+type DeploymentLog struct {
+	ID           int64     `json:"id"`
+	DeploymentID string    `json:"deployment_id"`
+	Seq          int32     `json:"seq"`
+	Phase        string    `json:"phase"`
+	Stream       string    `json:"stream"`
+	Message      string    `json:"message"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// pipelineError carries the stable error_code stored on a failed deployment
+// next to the human-readable message shown in logs and the API.
+type pipelineError struct {
+	code string
+	err  error
+}
+
+func (e *pipelineError) Error() string { return e.err.Error() }
+func (e *pipelineError) Unwrap() error { return e.err }

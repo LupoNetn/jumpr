@@ -19,10 +19,11 @@ import (
 )
 
 type Server struct {
-	router  *gin.Engine
-	queries *sqlc.Queries
-	config  *config.Config
-	logger  *slog.Logger
+	router    *gin.Engine
+	queries   *sqlc.Queries
+	config    *config.Config
+	logger    *slog.Logger
+	deploySvc deploy.Service
 }
 
 func New(cfg *config.Config, queries *sqlc.Queries, log *slog.Logger) *Server {
@@ -72,11 +73,17 @@ func (s *Server) SetupRoutes() {
 	appsSvc := apps.New(s.queries, ghAppSvc)
 	apps.NewRouter(api, apps.NewHandler(appsSvc), authSvc).SetupRoutes()
 
-	deploySvc := deploy.New(s.queries, s.config)
-	deploy.NewRouter(api, deploy.NewHandler(deploySvc, s.config), authSvc).SetupRoutes()
+	// The deploy service owns the in-process worker queue; the GitHub App
+	// service mints the installation tokens it clones with.
+	s.deploySvc = deploy.New(s.queries, s.config, ghAppSvc, s.logger)
+	deploy.NewRouter(api, deploy.NewHandler(s.deploySvc, s.config), authSvc).SetupRoutes()
 }
 
 func (s *Server) Start(ctx context.Context) error {
+	// Start the deployment worker first: it recovers interrupted work and
+	// requeues queued deployments before new ones can be created.
+	s.deploySvc.Start(ctx)
+
 	addr := ":" + s.config.Port
 	httpServer := &http.Server{
 		Addr:              addr,
@@ -98,6 +105,9 @@ func (s *Server) Start(ctx context.Context) error {
 
 	select {
 	case err := <-errCh:
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		s.deploySvc.Shutdown(shutdownCtx)
 		return err
 	case <-ctx.Done():
 		s.logger.Info("shutting down http server")
@@ -108,6 +118,11 @@ func (s *Server) Start(ctx context.Context) error {
 			return fmt.Errorf("graceful shutdown: %w", err)
 		}
 		s.logger.Info("http server stopped")
+
+		// Stop the workers and every live app process they started.
+		workerCtx, workerCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer workerCancel()
+		s.deploySvc.Shutdown(workerCtx)
 		return nil
 	}
 }

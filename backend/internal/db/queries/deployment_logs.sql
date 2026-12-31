@@ -14,3 +14,7 @@ SELECT * FROM deployment_logs
 WHERE deployment_id = $1 AND seq > $2
 ORDER BY seq
 LIMIT $3;
+
+-- name: GetMaxDeploymentLogSeq :one
+SELECT COALESCE(MAX(seq), 0)::int AS max_seq FROM deployment_logs
+WHERE deployment_id = $1;

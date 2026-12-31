@@ -20,6 +20,7 @@ type Service interface {
 	ListInstallations(ctx context.Context, userID string) ([]InstallationSummary, error)
 	ListRepositories(ctx context.Context, userID string) ([]RepositorySummary, error)
 	VerifyInstallationRepository(ctx context.Context, installation sqlc.GithubInstallation, githubRepoID int64) (RepositorySummary, error)
+	InstallationToken(ctx context.Context, installation sqlc.GithubInstallation) (string, error)
 }
 
 type service struct {
@@ -177,4 +178,19 @@ func (s *service) VerifyInstallationRepository(ctx context.Context, installation
 		}
 	}
 	return RepositorySummary{}, ErrRepositoryNotAccessible
+}
+
+// InstallationToken mints a short-lived token for one installation so the
+// deployment worker can clone a private repository. The caller must have
+// loaded the installation owner-scoped and must never log or persist the
+// token; it lives in memory for a single clone.
+func (s *service) InstallationToken(ctx context.Context, installation sqlc.GithubInstallation) (string, error) {
+	if installation.InstallationID <= 0 {
+		return "", errors.New("invalid installation id")
+	}
+	appJWT, err := s.signAppJWT()
+	if err != nil {
+		return "", fmt.Errorf("%w: sign app jwt", ErrGitHubUnavailable)
+	}
+	return s.createInstallationToken(ctx, appJWT, installation.InstallationID)
 }

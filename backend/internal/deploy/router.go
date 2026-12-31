@@ -20,5 +20,9 @@ func NewRouter(r *gin.RouterGroup, h *handler, authSvc auth.Service) *router {
 }
 
 func (r *router) SetupRoutes() {
-	r.rg.POST("/apps/:id/deployments", auth.RequireAuth(r.authSvc), r.h.createDeploymentHandler)
+	authRequired := auth.RequireAuth(r.authSvc)
+	r.rg.POST("/apps/:id/deployments", authRequired, r.h.createDeploymentHandler)
+	r.rg.GET("/apps/:id/deployments", authRequired, r.h.listDeploymentsHandler)
+	r.rg.GET("/apps/:id/deployments/:deploymentId", authRequired, r.h.getDeploymentHandler)
+	r.rg.GET("/apps/:id/deployments/:deploymentId/logs", authRequired, r.h.listDeploymentLogsHandler)
 }
