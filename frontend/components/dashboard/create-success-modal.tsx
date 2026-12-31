@@ -35,7 +35,7 @@ export function CreateSuccessModal({ app, onClose }: { app: JumprApp; onClose: (
             </div>
             <div><dt>Status</dt><dd><span className="dash-badge">{app.status}</span></dd></div>
           </dl>
-          <p className="dash-success-note">Deploy now opens the project deployment view. The deploy engine is the next backend piece, so the button there stays honest until it is hooked up.</p>
+          <p className="dash-success-note">Deploy now opens the project deployment view, where you can start the first deployment and watch its logs live.</p>
         </div>
         <footer className="dash-modal-actions dash-success-actions">
           <Link href={`/dashboard/projects/${app.id}`} className="dash-button">View project</Link>

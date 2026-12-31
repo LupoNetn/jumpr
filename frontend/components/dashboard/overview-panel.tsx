@@ -165,8 +165,8 @@ export function OverviewPanel({ user, installations, repositories, apps, query, 
 
           <div className="dash-panel dash-next-card">
             <p className="dash-kicker">Next step</p>
-            <h2>{connected ? readyApps.length ? "Deploy is next" : "Pick a repository" : "Connect GitHub"}</h2>
-            <p>{connected ? readyApps.length ? "Your app is created. The deploy loop is the next piece being built." : "Importing verifies the repo with GitHub, then creates the app." : "GitHub will ask which repositories Jumpr may access."}</p>
+            <h2>{connected ? readyApps.length ? "Deploy your app" : "Pick a repository" : "Connect GitHub"}</h2>
+            <p>{connected ? readyApps.length ? "Your app is created. Open it and hit Deploy to ship it." : "Importing verifies the repo with GitHub, then creates the app." : "GitHub will ask which repositories Jumpr may access."}</p>
             {connected ? (
               <button type="button" onClick={onOpenRepositories} className="dash-button dash-button-primary">Open repositories <ArrowIcon className="h-3.5 w-3.5" /></button>
             ) : (

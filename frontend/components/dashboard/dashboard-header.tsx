@@ -105,7 +105,7 @@ export function DashboardSidebar({ user, installations, activeTab, sidebarOpen, 
           {dashboardTabs.slice(3).map(navItem)}
           <p className="dash-nav-label dash-nav-label-spaced">Coming next</p>
           {comingNext.map(({ label, Icon }) => (
-            <span key={label} className="dash-nav-item is-disabled" aria-disabled="true" title={`${label} arrives with the deploy loop`}>
+            <span key={label} className="dash-nav-item is-disabled" aria-disabled="true" title={`${label} live inside each project for now`}>
               <Icon className="h-4 w-4" />
               <span className="dash-nav-item-label">{label}</span>
               <span className="dash-next-pill"><LockIcon className="h-3 w-3" />Next</span>

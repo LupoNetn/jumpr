@@ -1,5 +1,19 @@
+"use client";
+
 import { GithubIcon, LockIcon, LogsIcon, RocketIcon } from "@/components/brand/icons";
 import { relativeDate } from "@/components/dashboard/repository-card";
+import {
+  DeployButton,
+  DeployErrorBanner,
+  DeploymentDetail,
+  DeploymentHistory,
+  DeploymentLogs,
+  DeploymentStatusBadge,
+  deploymentStatusLabel,
+  formatDeploymentDate,
+} from "@/components/project/deployment-ui";
+import type { ProjectDeployments } from "@/components/project/use-project-deployments";
+import { isActiveDeployment, type Deployment } from "@/lib/deployments";
 import type { JumprApp } from "@/lib/dashboard";
 
 export type ProjectTab = "overview" | "deployments" | "logs" | "settings";
@@ -28,35 +42,117 @@ function ConfigRows({ app }: { app: JumprApp }) {
   );
 }
 
-export function ProjectOverview({ app }: { app: JumprApp }) {
+function DeploymentsLoading() {
+  return (
+    <div aria-label="Loading deployments" className="dash-stack">
+      <div className="dashboard-skeleton dash-skeleton-strip" />
+      <div className="dashboard-skeleton dash-skeleton-list" />
+    </div>
+  );
+}
+
+function DeploymentsLoadError({ state }: { state: ProjectDeployments }) {
+  return (
+    <div className="dash-panel dash-project-empty">
+      <h2>Could not load deployments</h2>
+      <p>{state.loadError}</p>
+      <button type="button" className="dash-button" onClick={state.retry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+function productionCopy(app: JumprApp, latest: Deployment | null) {
+  if (!latest) {
+    return {
+      heading: "No production deployment yet",
+      body: `Deploy ${app.github_full_name ?? app.slug} from ${app.git_branch} and Jumpr will clone, build, start, and health-check it. Logs stream here while it runs.`,
+    };
+  }
+  if (isActiveDeployment(latest)) {
+    return {
+      heading: `Deployment ${deploymentStatusLabel(latest.status).toLowerCase()}`,
+      body: "This deployment is in progress. Open the Deployments tab to follow each step and watch the logs as they come in.",
+    };
+  }
+  if (latest.status === "live") {
+    return {
+      heading: "This app is live",
+      body: `The latest deployment passed its health check${latest.git_commit ? ` on commit ${latest.git_commit.slice(0, 7)}` : ""}. Deploy again any time to ship the newest code on ${latest.git_branch}.`,
+    };
+  }
+  return {
+    heading: "The last deployment did not go live",
+    body:
+      latest.error_message ??
+      "It stopped before passing the health check. Check the logs, fix the problem, and deploy again.",
+  };
+}
+
+export function ProjectOverview({
+  app,
+  deployments,
+  onOpenDeployments,
+}: {
+  app: JumprApp;
+  deployments: ProjectDeployments;
+  onOpenDeployments: () => void;
+}) {
   const created = relativeDate(app.created_at);
   const updated = relativeDate(app.updated_at);
-  const live = app.status === "live";
+  const latest = deployments.latest;
+  const live = latest?.status === "live" || app.status === "live";
+  const copy = productionCopy(app, latest);
   return (
     <div className="dash-project-grid">
       <div className="dash-project-main">
+        <DeployErrorBanner state={deployments} />
         <section className="dash-panel" aria-labelledby="production-title">
           <div className="dash-panel-head">
             <div>
               <p className="dash-kicker">Production</p>
               <h2 id="production-title" className="dash-panel-title">Production deployment</h2>
             </div>
-            <span className="dash-status"><span className={`dash-dot ${live ? "is-on" : ""}`} />{live ? "Live" : "Not deployed"}</span>
+            {latest ? (
+              <DeploymentStatusBadge deployment={latest} />
+            ) : (
+              <span className="dash-status"><span className={`dash-dot ${live ? "is-on" : ""}`} />{live ? "Live" : "Not deployed"}</span>
+            )}
           </div>
-          <div className="dash-production-body">
-            <span className="dash-empty-icon dash-empty-icon-large"><RocketIcon className="h-6 w-6" /></span>
-            <div>
-              <h3>{live ? "This app is live" : "No production deployment yet"}</h3>
-              <p>
-                {live
-                  ? "Jumpr reports this app as live. Deployment details will appear here when the deploy loop is connected."
-                  : "The app is created and idle. Once the deploy engine is connected, the first deployment, its logs, and its live address will appear here."}
-              </p>
+          {deployments.loading ? (
+            <div className="dash-panel-body">
+              <p>Checking for deployments…</p>
             </div>
-            <button type="button" disabled className="dash-button dash-button-primary dash-button-disabled-primary" title="Deploy engine is the next backend piece">
-              <LockIcon className="h-3.5 w-3.5" />Deploy — coming next
-            </button>
-          </div>
+          ) : deployments.loadError ? (
+            <div className="dash-panel-body">
+              <p>{deployments.loadError}</p>
+              <div>
+                <button type="button" className="dash-button" onClick={deployments.retry}>
+                  Try again
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="dash-production-body">
+              <span className="dash-empty-icon dash-empty-icon-large"><RocketIcon className="h-6 w-6" /></span>
+              <div>
+                <h3>{copy.heading}</h3>
+                <p>{copy.body}</p>
+              </div>
+              <div className="dash-production-actions">
+                <DeployButton
+                  state={deployments}
+                  label={latest ? "Deploy again" : "Deploy"}
+                />
+                {latest ? (
+                  <button type="button" className="dash-button" onClick={onOpenDeployments}>
+                    View deployment
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="dash-panel" aria-labelledby="source-title">
@@ -86,59 +182,172 @@ export function ProjectOverview({ app }: { app: JumprApp }) {
           </dl>
         </section>
         <section className="dash-panel dash-next-card">
-          <p className="dash-kicker">Next step</p>
-          <h2>Connect the deploy loop</h2>
-          <p>Clone, build, start, health-check, then flip this app live. Nothing here is faked before that exists.</p>
-          <a href="#deployments" className="dash-button">Open deployments</a>
+          <p className="dash-kicker">{latest ? "Latest deployment" : "Next step"}</p>
+          <h2>
+            {latest
+              ? deploymentStatusLabel(latest.status)
+              : "Ship the first deployment"}
+          </h2>
+          <p>
+            {latest
+              ? `${latest.git_branch}${latest.git_commit ? ` · ${latest.git_commit.slice(0, 7)}` : ""} · ${formatDeploymentDate(latest.queued_at ?? latest.created_at) ?? ""}`
+              : "Clone, build, start, health-check, then flip this app live. Nothing here is faked before that runs."}
+          </p>
+          <button type="button" className="dash-button" onClick={onOpenDeployments}>
+            Open deployments
+          </button>
         </section>
       </aside>
     </div>
   );
 }
 
-export function ProjectDeployments({ app }: { app: JumprApp }) {
+export function ProjectDeployments({
+  app,
+  deployments,
+}: {
+  app: JumprApp;
+  deployments: ProjectDeployments;
+}) {
+  const selected = deployments.selected;
   return (
     <section aria-labelledby="deployments-title">
       <div className="dash-section-head dash-section-head-first">
         <div>
           <h2 id="deployments-title">Deployments</h2>
-          <p>Every deploy attempt for {app.name} will be listed here with its status and logs.</p>
+          <p>
+            Every deploy attempt for {app.name}, newest first. Select one to see
+            its status and logs.
+          </p>
         </div>
-        <button type="button" disabled className="dash-button dash-button-primary dash-button-disabled-primary" title="Deploy engine is the next backend piece">
-          <LockIcon className="h-3.5 w-3.5" />Deploy — coming next
-        </button>
+        <DeployButton state={deployments} />
       </div>
-      <div className="dash-panel dash-project-empty">
-        <span className="dash-empty-icon dash-empty-icon-large"><RocketIcon className="h-6 w-6" /></span>
-        <h2>No deployments yet</h2>
-        <p>Source is ready: <span className="dash-mono">{app.github_full_name ?? app.slug}</span> on <span className="dash-mono">{app.git_branch}</span>. The first real deployment will appear here after the backend deploy loop is hooked up.</p>
-        <ol className="dash-steps">
-          <li><span>1</span>Clone the selected repository</li>
-          <li><span>2</span>Build and capture logs</li>
-          <li><span>3</span>Start, health-check, then go live</li>
-        </ol>
-      </div>
+      <DeployErrorBanner state={deployments} />
+      {deployments.loading ? (
+        <DeploymentsLoading />
+      ) : deployments.loadError ? (
+        <DeploymentsLoadError state={deployments} />
+      ) : deployments.deployments.length === 0 ? (
+        <div className="dash-panel dash-project-empty">
+          <span className="dash-empty-icon dash-empty-icon-large"><RocketIcon className="h-6 w-6" /></span>
+          <h2>No deployments yet</h2>
+          <p>
+            Source is ready: <span className="dash-mono">{app.github_full_name ?? app.slug}</span> on{" "}
+            <span className="dash-mono">{app.git_branch}</span>. Hit Deploy and
+            the first deployment will show up here with live status and logs.
+          </p>
+          <ol className="dash-steps">
+            <li><span>1</span>Clone the selected repository</li>
+            <li><span>2</span>Build and capture logs</li>
+            <li><span>3</span>Start, health-check, then go live</li>
+          </ol>
+          <DeployButton state={deployments} label="Deploy now" />
+        </div>
+      ) : (
+        <div className="dash-deploy-layout">
+          <section className="dash-panel" aria-label="Deployment history">
+            <div className="dash-panel-head">
+              <h3 className="dash-panel-title">History</h3>
+              <span className="dash-badge">
+                {deployments.deployments.length}{" "}
+                {deployments.deployments.length === 1 ? "deployment" : "deployments"}
+              </span>
+            </div>
+            <DeploymentHistory state={deployments} />
+          </section>
+          <div className="dash-deploy-main">
+            {selected ? (
+              <section className="dash-panel" aria-label="Selected deployment">
+                <div className="dash-panel-head">
+                  <div>
+                    <p className="dash-kicker">Deployment</p>
+                    <h3 className="dash-panel-title">
+                      {selected.id === deployments.latest?.id
+                        ? "Latest deployment"
+                        : "Selected deployment"}
+                    </h3>
+                  </div>
+                  <DeploymentStatusBadge deployment={selected} />
+                </div>
+                <DeploymentDetail deployment={selected} />
+              </section>
+            ) : null}
+            <DeploymentLogs
+              deployment={selected}
+              logs={deployments.logs}
+              logsLoading={deployments.logsLoading}
+              logsError={deployments.logsError}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }
 
-export function ProjectLogs({ app }: { app: JumprApp }) {
+export function ProjectLogs({
+  app,
+  deployments,
+}: {
+  app: JumprApp;
+  deployments: ProjectDeployments;
+}) {
+  const selected = deployments.selected;
   return (
     <section aria-labelledby="logs-title">
       <div className="dash-section-head dash-section-head-first">
         <div>
           <h2 id="logs-title">Logs</h2>
-          <p>Build and runtime logs for {app.name} will stream here during a deployment.</p>
+          <p>Build and runtime logs for {app.name}, straight from the deployment that produced them.</p>
         </div>
-        <span className="dash-badge"><LockIcon className="h-3 w-3" />Waiting on deploy loop</span>
+        {deployments.deployments.length > 0 ? (
+          <label className="dash-log-picker">
+            <span>Deployment</span>
+            <select
+              value={deployments.selectedId ?? ""}
+              onChange={(event) => deployments.select(event.target.value)}
+            >
+              {deployments.deployments.map((deployment) => (
+                <option key={deployment.id} value={deployment.id}>
+                  {deploymentStatusLabel(deployment.status)} · {deployment.git_branch}
+                  {deployment.git_commit ? ` · ${deployment.git_commit.slice(0, 7)}` : ""}
+                  {" · "}
+                  {formatDeploymentDate(deployment.queued_at ?? deployment.created_at) ?? ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </div>
-      <div className="dash-panel dash-log-empty">
-        <span className="dash-empty-icon"><LogsIcon className="h-5 w-5" /></span>
-        <div>
-          <h2>No logs yet</h2>
-          <p>No deployment has run, so there is nothing honest to show. Logs will not be invented here.</p>
+      <DeployErrorBanner state={deployments} />
+      {deployments.loading ? (
+        <DeploymentsLoading />
+      ) : deployments.loadError ? (
+        <DeploymentsLoadError state={deployments} />
+      ) : deployments.deployments.length === 0 ? (
+        <div className="dash-panel dash-log-empty">
+          <span className="dash-empty-icon"><LogsIcon className="h-5 w-5" /></span>
+          <div>
+            <h2>No logs yet</h2>
+            <p>No deployment has run, so there is nothing honest to show. Deploy the app and logs will stream here.</p>
+          </div>
+          <DeployButton state={deployments} label="Deploy now" />
         </div>
-      </div>
+      ) : (
+        <div className="dash-deploy-main">
+          {selected ? (
+            <section className="dash-panel" aria-label="Deployment for these logs">
+              <DeploymentDetail deployment={selected} />
+            </section>
+          ) : null}
+          <DeploymentLogs
+            deployment={selected}
+            logs={deployments.logs}
+            logsLoading={deployments.logsLoading}
+            logsError={deployments.logsError}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -149,7 +358,7 @@ export function ProjectSettings({ app }: { app: JumprApp }) {
       <div className="dash-section-head dash-section-head-first">
         <div>
           <h2 id="settings-title">Settings</h2>
-          <p>Current saved configuration for this app. Editing arrives with the deploy loop.</p>
+          <p>Current saved configuration for this app. Editing is not available yet.</p>
         </div>
         <span className="dash-badge"><LockIcon className="h-3 w-3" />Read-only</span>
       </div>
